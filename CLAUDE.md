@@ -8,6 +8,34 @@ DeedLeague is a mobile-first social app for tracking good deeds and kindness bet
 friend balances, group leaderboards and an achievement system. It follows on from an earlier
 favour-tracking app, Brownie Points.
 
+## Development method: Linked-Intent Development (LID) — mandatory
+
+This project is spec-driven, using [LID](https://github.com/jszmajda/lid). Intent comes first and code follows from it.
+
+- **Use the `linked-intent-dev` skill (`/linked-intent-dev`) for every code change**, bug fixes included. Follow the whole chain, from the design docs to the EARS specs, then the tests, then the code. Don't take shortcuts.
+- If the LID plugins aren't installed, install them (see below). Without them, don't change any code until the intent docs say what the change should be.
+- Durable project intent belongs in `docs/`, not in per-tool memory or chat.
+- Use `/update-lid` to reconcile drift or refresh conventions, and `/arrow-maintenance` to keep `docs/arrows/` current.
+
+### Layout
+
+- `docs/high-level-design.md`: the high-level design, which is the root of the design tree
+- `docs/intent/<node>/`: design docs for each node, each with a `<node>-specs.md` EARS spec file beside it
+- `docs/decisions/`: project-level decisions. Decisions scoped to one node go in `docs/intent/<node>/decisions/`.
+- `docs/arrows/`: `index.yaml` and the arrow docs for each segment
+
+### Plugins
+
+`.claude/settings.json` registers the `jszmajda-lid` marketplace and enables both plugins, so Claude Code offers to install them when you trust this folder. To install them by hand:
+
+```
+/plugin marketplace add jszmajda/lid
+/plugin install linked-intent-dev@jszmajda-lid
+/plugin install arrow-maintenance@jszmajda-lid
+```
+
+To start the project, run `/linked-intent-dev` and describe what to build. The workflow creates the high-level design and the specs as it goes.
+
 ## Stack
 
 - **Backend:** Node.js + Express, SQLite for storage
