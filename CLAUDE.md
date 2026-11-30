@@ -36,23 +36,31 @@ This project is spec-driven, using [LID](https://github.com/jszmajda/lid). Inten
 
 To start the project, run `/linked-intent-dev` and describe what to build. The workflow creates the high-level design and the specs as it goes.
 
+## LID
+
+- Mode: Full
+- Version: 1.4.7
+
 ## Stack
 
-- **Backend:** Node.js + Express, SQLite for storage
-- **Frontend:** vanilla JavaScript single-page app (a React sandbox variant may live alongside it)
-- **Hosting:** Render, with CI on GitHub Actions
+See `docs/high-level-design.md` for the rationale behind these choices.
+
+- **Backend:** Java 21 + Spring Boot, JSON API under `/api`, built with Gradle
+- **Database:** PostgreSQL
+- **Frontend:** vanilla JavaScript single-page app, served by Spring Boot from the same origin as the API
+- **Authentication:** Facebook Login (Spring Security OAuth2 client); friendships are managed in-app
+- **Hosting:** one AWS Lightsail instance in `eu-west-2` (London) running Caddy, the app and PostgreSQL; CI/CD on GitHub Actions
 - **DNS:** Fasthosts
 - **Branding:** driven by environment variables (app name, colours and so on), so don't hard-code them
 
 ## Commands
 
-> Update these once the project's `package.json` is in place.
+Gradle via the wrapper (use `gradlew.bat` in PowerShell/cmd on Windows). These apply once the Gradle build exists.
 
 ```bash
-npm install        # install dependencies
-npm run dev        # run locally with reload
-npm start          # run in production mode
-npm test           # run tests
+./gradlew bootRun      # run locally
+./gradlew test         # run tests
+./gradlew build        # compile, test and package the jar
 ```
 
 ## Conventions
@@ -60,12 +68,12 @@ npm test           # run tests
 - **Mobile first:** design and test at phone widths (about 375px) before desktop.
 - **Visual style:** mauve, orange and blue gradients, Pricedown/Anton display fonts, and dark frosted-glass cards. Keep new UI consistent with this.
 - **Configuration:** secrets and settings come from environment variables. Never commit `.env`; keep `.env.example` up to date when adding a variable.
-- **Database:** change the SQLite schema through migrations or setup scripts, never by hand-editing the `.db` file. Don't commit database files.
+- **Database:** change the PostgreSQL schema only through versioned migrations, never by hand. Don't commit database dumps.
 - **Small changes:** keep each change focused, and explain *why* in commit messages.
 
 ## Working rules for Claude
 
-- Ask before adding new dependencies or changing the deployment setup (Render, CI, DNS).
+- Ask before adding new dependencies or changing the deployment setup (AWS Lightsail, CI, DNS).
 - Run the tests (and lint, if configured) before saying a change is done.
 - Don't read or print secrets (`.env` and the like).
 - Writing large files with bash heredocs can truncate them at about 64KB, so use a script or the file tools instead.

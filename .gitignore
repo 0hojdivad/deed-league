@@ -1,11 +1,20 @@
-node_modules/
 .env
 .env.*
 !.env.example
-*.db
-*.sqlite
-*.sqlite3
 .DS_Store
-npm-debug.log*
+# Gradle / Java
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+*.log
+# IDEs
+.idea/
+*.iml
+.vscode/
+out/
+# Database dumps
+*.dump
+*.sql.gz
 # Personal Claude Code settings (shared settings live in .claude/settings.json)
 .claude/settings.local.json
