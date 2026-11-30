@@ -125,7 +125,10 @@ The file is written by `infra/write-env.sh`, which the operator runs on their ow
 stack is created and again after any instance replacement. The script reads the database endpoint
 and password with the AWS CLI, prompts for the remaining values without echoing them, and streams
 the assembled file over SSH directly into place on the instance. It writes nothing to the local
-disk and prints no secret values. Variables that are not secrets are listed in `.env.example`.
+disk and prints no secret values. The repository's `.env.example` lists the name of every variable
+in the environment file, without secret values; the script prompts for each listed variable it does
+not derive from the stack, so adding a variable to `.env.example` is enough for the script to ask
+for it.
 
 ## Changing the infrastructure
 
@@ -137,7 +140,10 @@ Every change follows the same path:
 3. Review the change set, paying particular attention to any resource marked for replacement.
 4. Execute the change set.
 
-`infra/deploy.sh` wraps steps 2–4 and stops for confirmation before executing. Drift between the
+`infra/deploy.sh` wraps steps 2–4: it shows each resource change, marking replacements, and
+executes only after confirmation. A declined change set is deleted, and a change set with no
+changes is reported without prompting. The procedures in this document are written up for
+operators in the runbook `infra/README.md`. Drift between the
 template and the account is checked with CloudFormation drift detection.
 
 The first creation of the stack uses the same path; afterwards, the operator points the Fasthosts
