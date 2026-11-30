@@ -46,10 +46,10 @@ To start the project, run `/linked-intent-dev` and describe what to build. The w
 See `docs/high-level-design.md` for the rationale behind these choices.
 
 - **Backend:** Java 21 + Spring Boot, JSON API under `/api`, built with Gradle
-- **Database:** PostgreSQL
+- **Database:** PostgreSQL (Lightsail managed database)
 - **Frontend:** vanilla JavaScript single-page app, served by Spring Boot from the same origin as the API
 - **Authentication:** Facebook Login (Spring Security OAuth2 client); friendships are managed in-app
-- **Hosting:** one AWS Lightsail instance in `eu-west-2` (London) running Caddy, the app and PostgreSQL; CI/CD on GitHub Actions
+- **Hosting:** AWS Lightsail in `eu-west-2` (London): one instance running Caddy and the app, plus the managed database, declared in a CloudFormation template; CI/CD on GitHub Actions
 - **DNS:** Fasthosts
 - **Branding:** driven by environment variables (app name, colours and so on), so don't hard-code them
 
