@@ -22,10 +22,11 @@ the template supplies to the app instance.
 - [ ] **INFRA-STACK-012**: The template shall set the database's preferred maintenance window to Sundays 03:30–04:00 UTC.
 - [ ] **INFRA-STACK-013**: The template shall set both `DeletionPolicy` and `UpdateReplacePolicy` to `Retain` on the database.
 - [ ] **INFRA-STACK-014**: The template shall pass `aws cloudformation validate-template` in `eu-west-2`.
+- [ ] **INFRA-STACK-015**: The template shall declare the `DomainName` parameter with no default value and a minimum length of 1, so the stack cannot be created or updated without a domain.
 
 ## Network access
 
-- [ ] **INFRA-NET-001**: The template shall open TCP ports 22, 80 and 443 on the app instance to all addresses, and shall open no other ports.
+- [ ] **INFRA-NET-001**: The template shall open TCP ports 22, 80 and 443 on the app instance to all IPv4 addresses (`0.0.0.0/0`) and all IPv6 addresses (`::/0`), and shall open no other ports.
 - [ ] **INFRA-NET-002**: When the app instance first boots, the first-boot script shall configure the SSH server to reject password authentication.
 - [ ] **INFRA-NET-003**: The `deedleague` systemd service installed by the first-boot script shall bind the application to `127.0.0.1` on port 8080 only.
 - [ ] **INFRA-NET-004**: When the app instance first boots, the first-boot script shall write a Caddy configuration that serves the `DomainName` parameter's value over HTTPS and reverse-proxies every request to `127.0.0.1:8080`.
@@ -34,7 +35,7 @@ the template supplies to the app instance.
 
 - [ ] **INFRA-BOOT-001**: When the app instance first boots, the first-boot script shall apply all pending Ubuntu package updates.
 - [ ] **INFRA-BOOT-002**: When the app instance first boots, the first-boot script shall enable Ubuntu unattended security upgrades.
-- [ ] **INFRA-BOOT-003**: When the app instance first boots, the first-boot script shall configure unattended upgrades to reboot the app instance automatically, when an upgrade requires a reboot, at 04:00 UK local time (Europe/London).
+- [ ] **INFRA-BOOT-003**: When the app instance first boots, the first-boot script shall configure unattended upgrades to reboot the app instance automatically, when an upgrade requires a reboot, at 04:00 UTC.
 - [ ] **INFRA-BOOT-004**: When the app instance first boots, the first-boot script shall install the `openjdk-21-jre-headless` package from Ubuntu's repositories.
 - [ ] **INFRA-BOOT-005**: When the app instance first boots, the first-boot script shall install Caddy from Caddy's official package repository.
 - [ ] **INFRA-BOOT-006**: When the app instance first boots, the first-boot script shall create a system user `deedleague` with no login shell.
@@ -46,6 +47,8 @@ the template supplies to the app instance.
 - [ ] **INFRA-BOOT-012**: When the app instance first boots, the first-boot script shall authorize the `AdminSshPublicKey` parameter's value for the `ubuntu` user.
 - [ ] **INFRA-BOOT-013**: When every other first-boot step has succeeded, the first-boot script shall create the file `/var/lib/deedleague/bootstrap-complete` as its final action.
 - [ ] **INFRA-BOOT-014**: If any first-boot step fails, then the first-boot script shall stop immediately without creating `/var/lib/deedleague/bootstrap-complete`.
+- [ ] **INFRA-BOOT-015**: The first-boot script shall leave the app instance's system time zone set to UTC.
+- [ ] **INFRA-BOOT-016**: The first-boot script shall not reboot the app instance, even when the package updates it applies require a reboot.
 
 ## Secrets and the environment file
 
@@ -60,6 +63,9 @@ the template supplies to the app instance.
 - [ ] **INFRA-SEC-009**: When the operator runs `infra/write-env.sh`, the script shall not write the environment file, or any secret value, to the operator's local disk.
 - [ ] **INFRA-SEC-010**: When the operator runs `infra/write-env.sh`, the script shall not print any secret value to its output.
 - [ ] **INFRA-SEC-011**: The repository's `.env.example` shall list the name of every variable in the app instance's environment file, with no secret values.
+- [ ] **INFRA-SEC-012**: When `infra/write-env.sh` has written the environment file and `/opt/deedleague/app.jar` exists on the app instance, the script shall restart the `deedleague` systemd service.
+- [ ] **INFRA-SEC-013**: When the operator runs `infra/write-env.sh`, the script shall not read the existing environment file back from the app instance.
+- [ ] **INFRA-SEC-014**: The stack parameter file `infra/deedleague-params.json` shall contain no secret values.
 
 ## Changing the infrastructure
 
@@ -68,6 +74,7 @@ the template supplies to the app instance.
 - [ ] **INFRA-OPS-003**: When `infra/deploy.sh` has displayed a change set, the script shall execute it only after the operator explicitly confirms.
 - [ ] **INFRA-OPS-004**: If the operator declines a change set in `infra/deploy.sh`, then the script shall delete the change set and exit without changing the stack.
 - [ ] **INFRA-OPS-005**: If the change set created by `infra/deploy.sh` contains no changes, then the script shall report that and exit without prompting.
+- [ ] **INFRA-OPS-011**: When the operator runs `infra/deploy.sh`, the script shall take every stack parameter value from the committed file `infra/deedleague-params.json`.
 - [ ] **INFRA-OPS-006**: The infrastructure runbook `infra/README.md` shall describe the first creation of the stack, including pointing the Fasthosts `A` record at the static IP and running `infra/write-env.sh`.
 - [ ] **INFRA-OPS-007**: The infrastructure runbook `infra/README.md` shall describe the instance-replacement steps: confirm the first-boot completion marker, run `infra/write-env.sh`, update the SSH host key used by deployments, and trigger a deployment.
 - [ ] **INFRA-OPS-008**: The infrastructure runbook `infra/README.md` shall describe recovery from a failed first creation of the stack: confirm the stack no longer exists, then delete the leftover `deedleague-db` database without a final snapshot.

@@ -31,7 +31,7 @@ zone `eu-west-2a`, so the instance and the database are in the same zone.
 
 | Logical resource | CloudFormation type | Key settings |
 |---|---|---|
-| App instance | `AWS::Lightsail::Instance` | Bundle `small_3_0` (2 GB memory, 2 vCPUs, 60 GB disk, public IPv4); blueprint `ubuntu_24_04`; automatic daily snapshot add-on at 01:00 UTC (clear of the 04:00 UK-time patch reboot in both GMT and BST); firewall described under *Network access* |
+| App instance | `AWS::Lightsail::Instance` | Bundle `small_3_0` (2 GB memory, 2 vCPUs, 60 GB disk, public IPv4); blueprint `ubuntu_24_04`; automatic daily snapshot add-on at 01:00 UTC (clear of the 04:00 UTC patch reboot); firewall described under *Network access* |
 | Static IP | `AWS::Lightsail::StaticIp` | Attached to the app instance |
 | Database | `AWS::Lightsail::Database` | Bundle `micro_2_0` (1 GB memory, 40 GB encrypted storage); blueprint `postgres_18`; public mode off; automated backups on, backup window 02:00–02:30 UTC; maintenance window Sundays 03:30–04:00 UTC; master database name `deedleague`; master username `deedleague`; no master password in the template |
 
@@ -56,11 +56,17 @@ operation.
 | `AdminSshPublicKey` | The operator's SSH public key, for the `ubuntu` admin account. |
 | `DeploySshPublicKey` | The GitHub Actions deploy key's public half, for the `deploy` account. |
 
-Public keys are not secrets, so they are plain parameters. No parameter carries a secret.
+`DomainName` has no default and must be non-empty, so the stack is created only once a domain
+exists; without one Caddy cannot obtain a certificate and Facebook Login cannot work.
+
+The parameter values live in the committed file `infra/deedleague-params.json`, which
+`infra/deploy.sh` passes to every deployment, so each change (such as a generation bump) is reviewed
+and recorded in git. Public keys are not secrets, so they are plain parameters. No parameter carries
+a secret.
 
 ## Network access
 
-The instance firewall opens exactly three TCP ports, each to all addresses:
+The instance firewall opens exactly three TCP ports, each to all IPv4 and IPv6 addresses:
 
 | Port | Use |
 |---|---|
@@ -70,7 +76,8 @@ The instance firewall opens exactly three TCP ports, each to all addresses:
 
 The Spring Boot application listens only on `127.0.0.1:8080`, so it is reachable only through
 Caddy. The database is reachable only from Lightsail resources in `eu-west-2`, because its public
-mode is off. The app connects to it with TLS required.
+mode is off. The app connects to it with TLS required (`sslmode=require`): the connection is
+encrypted, but the server certificate is not verified against a certificate authority.
 
 ## Instance first-boot setup
 
@@ -78,7 +85,8 @@ The instance's user data is a shell script that runs once, as root, on first boo
 
 1. Applies all pending package updates.
 2. Enables Ubuntu's unattended security upgrades, with automatic reboot when an upgrade requires
-   one, at 04:00 UK time.
+   one, at 04:00 UTC. The system time zone stays UTC, so logs and the application's default time
+   zone are UTC.
 3. Installs the Java 21 runtime (`openjdk-21-jre-headless`) from Ubuntu's repositories.
 4. Installs Caddy from Caddy's official package repository.
 5. Writes `/etc/caddy/Caddyfile` to serve `DomainName` over HTTPS and reverse-proxy every request
@@ -99,6 +107,9 @@ The instance's user data is a shell script that runs once, as root, on first boo
 9. Authorizes `AdminSshPublicKey` for the `ubuntu` user.
 10. Writes a completion marker, `/var/lib/deedleague/bootstrap-complete`, as its final step, so an
     operator can tell that setup finished.
+
+The script never reboots the instance itself. If the first-boot updates include a new kernel, the
+next 04:00 UTC unattended-upgrade reboot picks it up.
 
 Because Lightsail runs user data only on first boot, changing the script means a new instance: the
 script change ships with an incremented `InstanceGeneration`.
@@ -128,7 +139,9 @@ the assembled file over SSH directly into place on the instance. It writes nothi
 disk and prints no secret values. The repository's `.env.example` lists the name of every variable
 in the environment file, without secret values; the script prompts for each listed variable it does
 not derive from the stack, so adding a variable to `.env.example` is enough for the script to ask
-for it.
+for it. The script prompts for every value on every run; it never reads the existing file back
+from the instance. When the application jar is already installed, the script restarts the
+`deedleague` service after writing the file, so new values take effect immediately.
 
 ## Changing the infrastructure
 
@@ -192,7 +205,9 @@ delete it with the AWS CLI. The instance and static IP are deleted with the stac
 | Database user | The app connects as the master user | A separate least-privilege application role | Schema migrations run from the app and need DDL rights, so a separate role adds setup without restricting much at this scale. |
 | Secret delivery | Operator-run script streaming the environment file over SSH | AWS Secrets Manager or SSM Parameter Store read at start-up | Lightsail instances cannot assume IAM roles, so reading a managed secret store would itself need a stored AWS key on the instance. |
 | Database deletion protection | `DeletionPolicy` and `UpdateReplacePolicy` set to `Retain` | `Delete` (the default) | Deleting the stack or replacing the database by mistake would otherwise destroy all data with no final snapshot. |
-| OS patching | Unattended security upgrades with automatic reboot at 04:00 UK time | Manual patching | Keeps the internet-facing host patched without operator action; a brief night-time outage is acceptable. |
+| OS patching | Unattended security upgrades with automatic reboot at 04:00 UTC, system time zone left at UTC | Manual patching; rebooting at 04:00 UK time | Keeps the internet-facing host patched without operator action; a brief night-time outage is acceptable. A UK-local reboot time would require setting the system time zone to Europe/London, which would also shift logs and the application's default time zone. |
+| Stack parameter values | A committed file, `infra/deedleague-params.json` | Prompting on each deployment | No value is secret, so committing them makes every change reviewable and recorded. |
+| Database TLS | `sslmode=require` | `sslmode=verify-full` with the AWS certificate-authority bundle | Traffic stays inside Lightsail's network; verifying the certificate adds a CA bundle to the instance that must be kept current. |
 
 ## Open Questions & Future Decisions
 
