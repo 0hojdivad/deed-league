@@ -1,0 +1,6 @@
+[
+  { "ParameterKey": "InstanceGeneration", "ParameterValue": "1" },
+  { "ParameterKey": "DomainName", "ParameterValue": "deedleague.com" },
+  { "ParameterKey": "AdminSshPublicKey", "ParameterValue": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDz5kC2c6pxRAGTGRkhoWIFOrAZyA2CY+6J2J3eiQERd deedleague-admin" },
+  { "ParameterKey": "DeploySshPublicKey", "ParameterValue": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO9qDzxj7UuwSaDsU23I49n3t6N+pjJVy318Yzp4AfCv deedleague-deploy" }
+]

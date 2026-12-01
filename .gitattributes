@@ -1,0 +1,5 @@
+# Shell scripts run under bash (including Git Bash on Windows) and must keep LF line endings,
+# whatever core.autocrlf says.
+*.sh    text eol=lf
+gradlew text eol=lf
+*.bat   text eol=crlf
