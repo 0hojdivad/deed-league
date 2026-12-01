@@ -1,0 +1,201 @@
+# DeedLeague AWS footprint: one Lightsail instance (Caddy + the app), its static IP, and the
+# Lightsail managed PostgreSQL database, all in eu-west-2a.
+# Design: docs/intent/infrastructure/infrastructure-design.md
+# Specs:  docs/intent/infrastructure/infrastructure-specs.md
+#
+# Conventions (relied on by the tests in src/test/java/deedleague/infra):
+#  - Intrinsic functions use the long form (Fn::Sub, Ref) so the file parses as plain YAML.
+#  - The first-boot script writes each configuration file with `cat > /path <<'EOF' ... EOF`.
+#  - The first-boot script goes through Fn::Sub, so it must not use ${...} for shell variables.
+#
+# @spec INFRA-STACK-001, INFRA-STACK-002, INFRA-SEC-001
+
+AWSTemplateFormatVersion: "2010-09-09"
+Description: DeedLeague - Lightsail app instance, static IP and managed PostgreSQL database.
+
+Parameters:
+  InstanceGeneration:
+    Type: Number
+    MinValue: 1
+    Description: Appended to the instance name. Increment it to replace the instance.
+  # @spec INFRA-STACK-015
+  DomainName:
+    Type: String
+    MinLength: 1
+    Description: The app's public domain, served by Caddy over HTTPS.
+  AdminSshPublicKey:
+    Type: String
+    MinLength: 1
+    Description: The operator's SSH public key, authorized for the ubuntu admin account.
+  DeploySshPublicKey:
+    Type: String
+    MinLength: 1
+    Description: The GitHub Actions deploy key's public half, authorized for the deploy account.
+
+Resources:
+  # @spec INFRA-STACK-003, INFRA-STACK-004, INFRA-STACK-005, INFRA-STACK-006, INFRA-NET-001
+  AppInstance:
+    Type: AWS::Lightsail::Instance
+    Properties:
+      InstanceName:
+        Fn::Sub: deedleague-app-${InstanceGeneration}
+      AvailabilityZone: eu-west-2a
+      BundleId: small_3_0
+      BlueprintId: ubuntu_24_04
+      AddOns:
+        - AddOnType: AutoSnapshot
+          Status: Enabled
+          AutoSnapshotAddOnRequest:
+            SnapshotTimeOfDay: "01:00"
+      Networking:
+        Ports:
+          - Protocol: tcp
+            FromPort: 22
+            ToPort: 22
+            Cidrs: ["0.0.0.0/0"]
+            Ipv6Cidrs: ["::/0"]
+          - Protocol: tcp
+            FromPort: 80
+            ToPort: 80
+            Cidrs: ["0.0.0.0/0"]
+            Ipv6Cidrs: ["::/0"]
+          - Protocol: tcp
+            FromPort: 443
+            ToPort: 443
+            Cidrs: ["0.0.0.0/0"]
+            Ipv6Cidrs: ["::/0"]
+      # The first-boot script. Lightsail runs it once, as root, on the instance's first boot.
+      # Changing it only takes effect on a new instance: increment InstanceGeneration with it.
+      UserData:
+        Fn::Sub: |
+          #!/bin/bash
+          # DeedLeague app instance first-boot setup.
+          # @spec INFRA-BOOT-001, INFRA-BOOT-002, INFRA-BOOT-003, INFRA-BOOT-004, INFRA-BOOT-005, INFRA-BOOT-006, INFRA-BOOT-007, INFRA-BOOT-008
+          # @spec INFRA-BOOT-009, INFRA-BOOT-010, INFRA-BOOT-011, INFRA-BOOT-012, INFRA-BOOT-013, INFRA-BOOT-014, INFRA-BOOT-015, INFRA-BOOT-016
+          # @spec INFRA-NET-002, INFRA-NET-003, INFRA-NET-004
+          # Stop at the first failing step, so the completion marker is never written after a failure.
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+
+          # 1. Apply all pending package updates. Never reboot here; the 04:00 UTC
+          #    unattended-upgrade reboot picks up a new kernel.
+          apt-get update
+          apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+
+          # 2. Unattended security upgrades, rebooting at 04:00 UTC when an upgrade needs it.
+          #    The system time zone is left at UTC.
+          apt-get -y install unattended-upgrades
+          cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+          EOF
+          cat > /etc/apt/apt.conf.d/52deedleague-reboot <<'EOF'
+          Unattended-Upgrade::Automatic-Reboot "true";
+          Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+          EOF
+
+          # 3. Java 21 runtime from Ubuntu's repositories.
+          apt-get -y install openjdk-21-jre-headless
+
+          # 4. Caddy from Caddy's official package repository.
+          apt-get -y install debian-keyring debian-archive-keyring apt-transport-https curl gnupg
+          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+          curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+          chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+          apt-get update
+          apt-get -y install caddy
+
+          # 5. Caddy serves the domain over HTTPS and proxies every request to the app.
+          cat > /etc/caddy/Caddyfile <<'EOF'
+          ${DomainName} {
+          	reverse_proxy 127.0.0.1:8080
+          }
+          EOF
+          systemctl restart caddy
+
+          # 6. The app's system user and directories.
+          useradd --system --no-create-home --home-dir /opt/deedleague --shell /usr/sbin/nologin deedleague
+          install -d -o root -g root -m 0755 /opt/deedleague
+          install -d -o root -g root -m 0755 /etc/deedleague
+
+          # 7. The app's service. It is enabled, but starts only once both the jar and the
+          #    environment file exist. Command-line arguments take precedence over the
+          #    environment file, so the app always binds to 127.0.0.1:8080.
+          cat > /etc/systemd/system/deedleague.service <<'EOF'
+          [Unit]
+          Description=DeedLeague application
+          After=network-online.target
+          Wants=network-online.target
+          ConditionPathExists=/opt/deedleague/app.jar
+          ConditionPathExists=/etc/deedleague/deedleague.env
+
+          [Service]
+          User=deedleague
+          Group=deedleague
+          EnvironmentFile=/etc/deedleague/deedleague.env
+          ExecStart=/usr/bin/java -jar /opt/deedleague/app.jar --server.address=127.0.0.1 --server.port=8080
+          SuccessExitStatus=143
+          Restart=on-failure
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          systemctl daemon-reload
+          systemctl enable deedleague.service
+
+          # 8. The deploy account: only the deploy key, and only two privileged commands.
+          useradd --create-home --shell /bin/bash deploy
+          install -d -o deploy -g deploy -m 0700 /home/deploy/.ssh
+          printf '%s\n' '${DeploySshPublicKey}' > /home/deploy/.ssh/authorized_keys
+          chown deploy:deploy /home/deploy/.ssh/authorized_keys
+          chmod 0600 /home/deploy/.ssh/authorized_keys
+          cat > /etc/sudoers.d/deedleague-deploy <<'EOF'
+          deploy ALL=(root) NOPASSWD: /usr/bin/install -o root -g root -m 0644 /home/deploy/app.jar /opt/deedleague/app.jar, /usr/bin/systemctl restart deedleague
+          EOF
+          chmod 0440 /etc/sudoers.d/deedleague-deploy
+          visudo -c -f /etc/sudoers.d/deedleague-deploy
+
+          # 9. The operator's key for the ubuntu admin account.
+          install -d -o ubuntu -g ubuntu -m 0700 /home/ubuntu/.ssh
+          printf '%s\n' '${AdminSshPublicKey}' >> /home/ubuntu/.ssh/authorized_keys
+          chown ubuntu:ubuntu /home/ubuntu/.ssh/authorized_keys
+          chmod 0600 /home/ubuntu/.ssh/authorized_keys
+
+          # SSH accepts keys only. sshd uses the first value it reads, so this file sorts first.
+          cat > /etc/ssh/sshd_config.d/10-deedleague.conf <<'EOF'
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          EOF
+          sshd -t
+          systemctl restart ssh
+
+          # 10. Completion marker: the final action, reached only if every step above succeeded.
+          install -d -o root -g root -m 0755 /var/lib/deedleague
+          touch /var/lib/deedleague/bootstrap-complete
+
+  # @spec INFRA-STACK-007
+  StaticIp:
+    Type: AWS::Lightsail::StaticIp
+    Properties:
+      StaticIpName: deedleague-ip
+      AttachedTo:
+        Ref: AppInstance
+
+  # @spec INFRA-STACK-003, INFRA-STACK-008, INFRA-STACK-009, INFRA-STACK-010, INFRA-STACK-011, INFRA-STACK-012, INFRA-STACK-013, INFRA-SEC-002
+  # No master password: Lightsail generates it, and infra/write-env.sh reads it.
+  Database:
+    Type: AWS::Lightsail::Database
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RelationalDatabaseName: deedleague-db
+      AvailabilityZone: eu-west-2a
+      RelationalDatabaseBundleId: micro_2_0
+      RelationalDatabaseBlueprintId: postgres_18
+      MasterDatabaseName: deedleague
+      MasterUsername: deedleague
+      PubliclyAccessible: false
+      BackupRetention: true
+      PreferredBackupWindow: "02:00-02:30"
+      PreferredMaintenanceWindow: "Sun:03:30-Sun:04:00"

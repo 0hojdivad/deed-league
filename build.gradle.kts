@@ -19,6 +19,13 @@ dependencies {
     testImplementation("org.yaml:snakeyaml:2.4")
 }
 
+// The infrastructure tests read files outside the source sets; declare them as inputs so a change
+// to them re-runs the tests instead of leaving them up to date.
+tasks.withType<Test>().configureEach {
+    inputs.dir("infra").withPropertyName("infra")
+    inputs.file(".env.example").withPropertyName("envExample")
+}
+
 // Tests tagged "aws" call the real AWS API and need credentials, so they run only via `awsTest`.
 tasks.test {
     useJUnitPlatform {

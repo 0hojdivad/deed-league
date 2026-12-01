@@ -58,8 +58,8 @@ DeedLeague runs on **AWS Lightsail** in **`eu-west-2` (London)**:
   Lightsail offers) holds all data. Its public mode is off, so it accepts connections only from
   Lightsail resources in the same region.
 
-A Lightsail static IP is attached to the instance. DNS stays at **Fasthosts**, where an `A` record for
-the app's domain points at that IP.
+A Lightsail static IP is attached to the instance. The app's domain is `deedleague.com`; its DNS stays
+at **Fasthosts**, where an `A` record points the domain at that IP.
 
 ```mermaid
 flowchart LR
@@ -142,7 +142,7 @@ and must be switched to Live mode. A person without a Facebook account cannot us
 
 ## Open Questions
 
-- **Domain name** for the app.
+*(none at present)*
 
 ## References
 

@@ -82,6 +82,14 @@ final class Shell {
             exit 0
             """;
 
+    private static final String LAUNCHER = """
+            #!/usr/bin/env bash
+            b="$STUB_BIN"
+            if command -v cygpath > /dev/null; then b="$(cygpath -u "$b")"; fi
+            export PATH="$b:$PATH"
+            exec bash "$1"
+            """;
+
     private Shell() {
     }
 
@@ -115,13 +123,18 @@ final class Shell {
             Path tmp = Files.createDirectories(workDir.resolve("tmp"));
             Path cwd = Files.createDirectories(workDir.resolve("cwd"));
 
-            ProcessBuilder pb = new ProcessBuilder(bash().toString(), slashes(script));
+            // Git for Windows' bin/bash.exe puts its own /usr/bin (which has a real ssh) first on
+            // PATH, so a launcher puts the stubs back in front inside bash before the script runs.
+            Path launcher = stubRoot.resolve("launch.sh");
+            writeExecutable(launcher, LAUNCHER);
+            ProcessBuilder pb = new ProcessBuilder(bash().toString(), slashes(launcher), slashes(script));
             pb.directory(cwd.toFile());
             Map<String, String> e = pb.environment();
             e.put("PATH", bin + File.pathSeparator + e.getOrDefault("PATH", e.getOrDefault("Path", "")));
             e.remove("Path");
             e.put("HOME", slashes(home));
             e.put("TMPDIR", slashes(tmp));
+            e.put("STUB_BIN", slashes(bin));
             e.put("STUB_LOG", slashes(log));
             e.put("STUB_SSH_DIR", slashes(sshDir));
             e.put("STUB_DB_ENDPOINT", DB_ENDPOINT);

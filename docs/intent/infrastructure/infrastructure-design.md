@@ -70,7 +70,7 @@ The instance firewall opens exactly three TCP ports, each to all IPv4 and IPv6 a
 
 | Port | Use |
 |---|---|
-| 22 | SSH, for the operator and for GitHub Actions deployments. Password login is disabled; only the two keys above are accepted. |
+| 22 | SSH, for the operator and for GitHub Actions deployments. Password login is disabled; only keys are accepted: `AdminSshPublicKey` and Lightsail's default key pair for `ubuntu`, and `DeploySshPublicKey` for `deploy`. |
 | 80 | Caddy, for HTTPS certificate issuance (ACME HTTP challenge) and redirecting to HTTPS. |
 | 443 | Caddy, serving the app over HTTPS. |
 
@@ -200,6 +200,7 @@ delete it with the AWS CLI. The instance and static IP are deleted with the stac
 | OS image | Ubuntu 24.04 LTS | Amazon Linux 2023; Debian | LTS support to 2029, Java 21 in the standard repositories, and Caddy publishes official Ubuntu packages. |
 | Instance replacement | A generation number in the instance name | Leaving names fixed and replacing by hand; letting CloudFormation generate names | CloudFormation cannot replace fixed-name resources, and Lightsail requires names. A generation number keeps replacement inside the normal change-set path, and the static IP moves with it. |
 | SSH keys | Public keys passed as stack parameters and authorized by the first-boot script | Lightsail key pairs imported with the CLI | Keeps all key configuration in the template and lets the deploy key live on a separate, restricted account; Lightsail key pairs cover only the admin account. |
+| Lightsail's default key pair | Left authorized for `ubuntu` alongside `AdminSshPublicKey` | Replacing `ubuntu`'s authorized keys so only `AdminSshPublicKey` remains | Lightsail authorizes its default key pair on every instance, and the account owner can download it from the Lightsail console, so it remains a way in if the admin key is lost. It is guarded by access to the AWS account, which already controls the instance. |
 | SSH exposure | Port 22 open to all addresses, key-only login | Restricting port 22 to fixed addresses | GitHub Actions runners use changing addresses, so a fixed allow-list would block deployments. Key-only login on a disposable host is acceptable at this scale. |
 | Deploy privileges | A dedicated `deploy` user allowed only to replace the jar and restart the service | Deploying as the `ubuntu` admin account | A leaked deploy key then cannot administer the host. |
 | Database user | The app connects as the master user | A separate least-privilege application role | Schema migrations run from the app and need DDL rights, so a separate role adds setup without restricting much at this scale. |
@@ -213,11 +214,9 @@ delete it with the AWS CLI. The instance and static IP are deleted with the stac
 
 ### Deferred
 
-1. **Domain name.** `DomainName` has no value until the domain is chosen; the stack cannot serve
-   HTTPS until it exists and its `A` record points at the static IP.
-2. **Database password rotation.** How and when the Lightsail-generated master password is changed,
+1. **Database password rotation.** How and when the Lightsail-generated master password is changed,
    and how the environment file is refreshed afterwards, is not designed yet.
-3. **Monitoring and alerting.** Not designed yet. Candidates are Lightsail metric alarms for
+2. **Monitoring and alerting.** Not designed yet. Candidates are Lightsail metric alarms for
    instance CPU and status checks, and database CPU and free storage.
 
 ## References
