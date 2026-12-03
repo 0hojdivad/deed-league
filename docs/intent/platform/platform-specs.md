@@ -31,7 +31,11 @@ an environment variable, or a `NAME=value` line in a `.env` file, that the appli
 - [x] **PLAT-DB-005**: The repository's `.gitignore` shall exclude the `.data/` directory.
 - [x] **PLAT-DB-006**: The embedded PostgreSQL database started under `./gradlew bootRun` shall listen on a free TCP port chosen at start-up.
 - [x] **PLAT-DB-007**: When the embedded PostgreSQL database started under `./gradlew bootRun` is ready, the application shall log its JDBC URL.
-- [x] **PLAT-DB-008**: If another process is using `.data/postgres` when the application starts under `./gradlew bootRun`, then the application shall fail at start-up with a message saying that `.data/postgres` is in use.
+- [x] **PLAT-DB-008**: If, when the application starts under `./gradlew bootRun`, `.data/postgres` is held by a running PostgreSQL server and the application recorded in `.data/postgres.owner` is still running (a process with the recorded ID and start time exists), then the application shall fail at start-up with a message saying that `.data/postgres` is in use.
+- [x] **PLAT-DB-011**: While the application started under `./gradlew bootRun` is using `.data/postgres`, it shall record its own process ID and start time in `.data/postgres.owner`.
+- [x] **PLAT-DB-012**: When the application starts under `./gradlew bootRun` and `.data/postgres` is held by a running PostgreSQL server whose recorded application (in `.data/postgres.owner`) is no longer running, or for which no application is recorded, the application shall stop that server with `pg_ctl stop` in fast mode and then start the embedded PostgreSQL database.
+- [x] **PLAT-DB-013**: When the application starts under `./gradlew bootRun` and `.data/postgres` holds a PostgreSQL lock file whose process is no longer running, the application shall start the embedded PostgreSQL database.
+- [x] **PLAT-DB-014**: If the application under `./gradlew bootRun` cannot stop a leftover PostgreSQL server holding `.data/postgres` (`pg_ctl` is not beside the server's executable, or `pg_ctl stop` fails), then the application shall fail at start-up with a message saying that `.data/postgres` is in use and naming the server's process ID.
 
 ## Test database
 

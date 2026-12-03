@@ -70,9 +70,25 @@ it. Its data lives in `.data/postgres` at the repository root, which Git ignores
 sessions survive restarts. Deleting the directory starts afresh.
 
 The embedded database listens on a free port chosen at start-up, and the application logs its JDBC
-URL so a developer can connect with a database tool. Only one application at a time can use
-`.data/postgres`: if another process holds it (a second `bootRun`, or a lock left by a crash), the
-application fails at start-up with a message saying the directory is in use.
+URL so a developer can connect with a database tool.
+
+Only one application at a time can use `.data/postgres`. While it does, the application records its
+own process ID and start time in `.data/postgres.owner`. A recorded application counts as running
+only when a process with that ID and that start time exists, because Windows reuses process IDs. At start-up, PostgreSQL's lock file in `.data/postgres`
+decides what happens:
+
+- **No lock file, or a lock file whose process has ended** (a stale lock): the database starts;
+  PostgreSQL clears a stale lock itself.
+- **The lock names a running PostgreSQL server, and the application recorded in
+  `.data/postgres.owner` is still running** (a second `bootRun`): start-up fails with a message
+  saying the directory is in use.
+- **The lock names a running PostgreSQL server, but the application that started it has ended,
+  or none is recorded**: the server is a leftover. On Windows, stopping `bootRun` ends the
+  application without its clean-up, so its PostgreSQL keeps running. The new application stops the
+  leftover server with PostgreSQL's own `pg_ctl stop` in fast mode (clients disconnected, a clean
+  shutdown needing no recovery), then starts the database as usual. If `pg_ctl` cannot be found
+  beside the server's executable, or the stop fails, start-up fails with the "in use" message,
+  naming the server's process so the developer can end it.
 
 Tests that need a database get their own embedded PostgreSQL 18, created empty for the test run,
 with the migrations applied. They never touch `.data/postgres`.
@@ -114,6 +130,7 @@ contain secrets, session IDs, CSRF tokens or Facebook tokens.
 | Local configuration | Spring Boot reads an optional `.env` file as properties | Exporting variables by hand; a third-party dotenv library | Spring Boot can import the file itself with no new dependency, and environment variables still take precedence, so production is unaffected. |
 | Embedded PostgreSQL in the jar | Kept out of the production jar | Packaging it and falling back to it when no database is configured | A production instance silently starting an empty local database would look healthy while losing data; failing at start-up is safer, and the jar stays smaller. |
 | Local database lifetime | Persistent in `.data/postgres` | A fresh database on every run | Keeps the developer signed in and their test data across restarts; deleting one directory resets it. |
+| Leftover local database | Stopped automatically by the next `bootRun` | Failing with a message naming the process for the developer to end | On Windows every stop of `bootRun` leaves the database running, so a leftover is the normal case, not an accident; the owner file still protects a second `bootRun` that is running. |
 | Test database | A fresh embedded database per test run | Sharing the local development database | Tests stay independent of whatever the developer has been doing locally, and CI behaves the same. |
 | Error responses | `{"error": "<code>"}`, no internal detail | Spring Boot's default error JSON | The default body carries exception details and paths that should not reach browsers, and a single shape is simpler for the web client. |
 
