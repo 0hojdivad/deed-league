@@ -50,6 +50,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    // Browser tests of the web client, driving the installed Chrome (no browser download).
+    testImplementation("com.microsoft.playwright:playwright:1.65.2")
     // The tests call the dev database classes directly, but must not pick up their Spring
     // registration, so only the compiled classes are added (PLAT-DB-010).
     testImplementation(files(dev.output.classesDirs))
@@ -77,6 +79,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("deedleague.jar", tasks.bootJar.get().archiveFile.get().asFile.absolutePath)
     // Tests never read a developer's .env file (PLAT-CONF-006).
     systemProperty("deedleague.dotenv.enabled", "false")
+    // Playwright uses the installed Chrome and must never download browsers.
+    environment("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")
 }
 
 // Tests tagged "aws" call the real AWS API and need credentials, so they run only via `awsTest`.

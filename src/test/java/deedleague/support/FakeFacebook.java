@@ -29,6 +29,10 @@ import java.util.concurrent.Executors;
  * <p>A test registers the person Facebook should report for an authorization code with
  * {@link #codeFor}; the token endpoint answers that code with a token, and {@code /me} answers the
  * token with the person.
+ *
+ * <p>The login dialog ({@code /<api-version>/dialog/oauth}) answers at once, as if the person had
+ * acted: it approves as the next person queued with {@link #approveNextDialog}, or, when none is
+ * queued, redirects back as if the person had cancelled.
  */
 public final class FakeFacebook {
 
@@ -46,6 +50,7 @@ public final class FakeFacebook {
     private final Map<String, Person> personByCode = new ConcurrentHashMap<>();
     private final Map<String, Person> personByToken = new ConcurrentHashMap<>();
     private final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
+    private final java.util.Queue<Person> dialogApprovals = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private volatile boolean failTokens;
     private volatile boolean failMe;
 
@@ -83,6 +88,11 @@ public final class FakeFacebook {
         return "fb-access-token-" + code;
     }
 
+    /** The next login dialog approves sign-in as {@code person}. */
+    public void approveNextDialog(Person person) {
+        dialogApprovals.add(person);
+    }
+
     public void failTokens(boolean fail) {
         failTokens = fail;
     }
@@ -109,6 +119,16 @@ public final class FakeFacebook {
         requests.add(new Request(exchange.getRequestMethod(), path, query, body,
                 exchange.getRequestHeaders().getFirst("Authorization")));
 
+        if (path.endsWith("/dialog/oauth")) {
+            Map<String, String> q = form(query);
+            Person person = dialogApprovals.poll();
+            String back = q.get("redirect_uri") + "?state=" + java.net.URLEncoder.encode(q.getOrDefault("state", ""), StandardCharsets.UTF_8)
+                    + (person == null ? "&error=access_denied&error_reason=user_denied" : "&code=" + codeFor(person));
+            exchange.getResponseHeaders().set("Location", back);
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+            return;
+        }
         if (path.endsWith("/oauth/access_token")) {
             String code = form(body).getOrDefault("code", form(query == null ? "" : query).get("code"));
             Person person = code == null ? null : personByCode.get(code);

@@ -57,7 +57,7 @@ Each component below has its own design doc and EARS specs under `docs/intent/<c
 | [Infrastructure](intent/infrastructure/infrastructure-design.md) (`infrastructure`) | The Lightsail stack, the instance's first-boot setup, the environment file, and the procedures for changing and recovering the infrastructure. |
 | [Platform](intent/platform/platform-design.md) (`platform`) | The Spring Boot application's foundation: build, configuration sources, the database connection and local embedded database, Flyway migrations, serving behind Caddy, and error and logging conventions. |
 | [Accounts and sign-in](intent/accounts/accounts-design.md) (`accounts`) | Facebook Login, the DeedLeague user record created on first sign-in, sessions and sign-out. |
-| Web client (`web-client`) | The single-page app's shell: layout and navigation, branding from environment variables, and the visual style. |
+| [Web client](intent/web-client/web-client-design.md) (`web-client`) | The single-page app's shell: layout and navigation, branding from environment variables, and the visual style. |
 | Delivery pipeline (`delivery`) | GitHub Actions: building and testing on every push, and deploying the jar to the instance. |
 | Social features | Friends, deeds, balances, groups and leaderboards, and achievements. Decomposed into components once the Approach section defines the deed model. |
 
