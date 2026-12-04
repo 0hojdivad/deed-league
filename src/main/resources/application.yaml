@@ -1,0 +1,79 @@
+# DeedLeague's packaged configuration. Settings come from environment variables first, then a
+# .env file in the working directory, then this file (PLAT-CONF-001, PLAT-CONF-002).
+# Secrets are ${VARIABLE} placeholders without defaults (PLAT-CONF-004); every upper-case variable
+# named here is listed in .env.example (PLAT-CONF-005).
+# The database comes from SPRING_DATASOURCE_URL/_USERNAME/_PASSWORD, bound by Spring Boot; nothing
+# here overrides them. Flyway runs every migration in db/migration at start-up, and an applied
+# migration that fails or has changed stops start-up (Spring Boot's Flyway defaults). Logging uses
+# Spring Boot's console default, with no log file. server.port is left at 8080.
+# @spec PLAT-CONF-004, PLAT-CONF-005, PLAT-DB-001, PLAT-MIG-001, PLAT-MIG-002, PLAT-MIG-003
+# @spec PLAT-LOG-001, PLAT-WEB-003
+
+deedleague:
+  facebook:
+    # The Graph API version for every Facebook call. Upgrade deliberately.
+    # @spec ACCT-SIGNIN-002
+    api-version: v27.0
+    dialog-base-url: https://www.facebook.com
+    graph-base-url: https://graph.facebook.com
+
+spring:
+  application:
+    name: deedleague
+  security:
+    oauth2:
+      client:
+        registration:
+          facebook:
+            client-id: ${FACEBOOK_CLIENT_ID}
+            client-secret: ${FACEBOOK_CLIENT_SECRET}
+            client-name: Facebook
+            client-authentication-method: client_secret_post
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: public_profile
+        provider:
+          facebook:
+            authorization-uri: ${deedleague.facebook.dialog-base-url}/${deedleague.facebook.api-version}/dialog/oauth
+            token-uri: ${deedleague.facebook.graph-base-url}/${deedleague.facebook.api-version}/oauth/access_token
+            user-info-uri: ${deedleague.facebook.graph-base-url}/${deedleague.facebook.api-version}/me?fields=id,name,picture
+            user-info-authentication-method: header
+            user-name-attribute: id
+  # Sessions in PostgreSQL, 30 days from last use.
+  # @spec ACCT-SESS-002, ACCT-SESS-005, ACCT-SESS-007
+  session:
+    timeout: 30d
+    jdbc:
+      # The session tables are created by a Flyway migration (ACCT-SESS-001).
+      initialize-schema: never
+      # Every minute, Spring Session's default (ACCT-SESS-007).
+      cleanup-cron: "0 * * * * *"
+
+server:
+  servlet:
+    session:
+      timeout: 30d
+      # @spec ACCT-SESS-003
+      cookie:
+        name: SESSION
+        http-only: true
+        secure: true
+        same-site: lax
+        path: /
+        max-age: 30d
+  # Trust X-Forwarded-* only from Caddy on 127.0.0.1.
+  # @spec PLAT-WEB-001, PLAT-WEB-002, ACCT-SIGNIN-007
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: 127\.0\.0\.1
+      trusted-proxies: ""
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto
+      host-header: X-Forwarded-Host
+  # @spec PLAT-ERR-002, PLAT-LOG-002
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+    include-binding-errors: never

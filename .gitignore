@@ -18,3 +18,5 @@ out/
 *.sql.gz
 # Personal Claude Code settings (shared settings live in .claude/settings.json)
 .claude/settings.local.json
+# Local development database (embedded PostgreSQL under ./gradlew bootRun) - PLAT-DB-005
+.data/
