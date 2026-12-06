@@ -192,6 +192,24 @@ window.addEventListener('pageshow', (event) => {
   }
 });
 
+/**
+ * Hides the logo if it fails to load, leaving the name and tagline. The image may already have
+ * failed before this script ran, so a finished image is checked by decoding it.
+ */
+// @spec WEB-BRAND-015
+function hideBrokenLogo() {
+  const logo = $('logo');
+  const hide = () => {
+    logo.hidden = true;
+  };
+  logo.addEventListener('error', hide);
+  if (logo.complete) {
+    logo.decode().catch(hide);
+  }
+}
+
+hideBrokenLogo();
+
 // JavaScript is running, so the message saying the app needs it goes.
 // @spec WEB-PAGE-005
 $('needs-javascript').remove();

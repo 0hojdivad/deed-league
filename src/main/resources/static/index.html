@@ -1,35 +1,47 @@
 <!doctype html>
 <!-- The web client's page. Design: docs/intent/web-client/web-client-design.md -->
-<!-- Everything the page fetches is its own; only the profile picture comes from elsewhere. -->
+<!-- The server fills in the brand placeholders before serving it (BrandedPage). -->
+<!-- Everything the page fetches is its own, apart from the profile picture and an https logo. -->
 <!-- @spec WEB-PAGE-003, WEB-PAGE-004, WEB-PAGE-005, WEB-A11Y-001, WEB-A11Y-002 -->
+<!-- @spec WEB-BRAND-005, WEB-BRAND-006, WEB-BRAND-007, WEB-BRAND-009, WEB-BRAND-012, WEB-STYLE-004 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in</title>
+<meta name="theme-color" content="{{brand.primary}}">
+<title>{{brand.name}}</title>
+<link rel="icon" href="{{brand.logo}}">
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/styles.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
 <main>
+<header>
+<img id="logo" src="{{brand.logo}}" alt="">
+<h1>{{brand.name}}</h1>
+<p id="tagline">{{brand.tagline}}</p>
+</header>
+
 <!-- Shown until app.js runs and removes it, so it stays visible when JavaScript is off. -->
-<p id="needs-javascript">This app needs JavaScript. Please turn it on and reload the page.</p>
+<p id="needs-javascript" class="card">This app needs JavaScript. Please turn it on and reload the page.</p>
 
-<section id="checking" hidden><p>Checking sign-in…</p></section>
+<section id="checking" class="card" hidden><p>Checking sign-in…</p></section>
 
-<section id="signed-in" hidden>
-<p>Signed in as <span id="display-name"></span></p>
+<section id="signed-in" class="card" hidden>
 <img id="picture" alt="" width="64" height="64" hidden>
 <span id="initials" hidden></span>
+<p>Signed in as <span id="display-name"></span></p>
 <p><button id="sign-out" type="button">Sign out</button></p>
 </section>
 
-<section id="signed-out" hidden>
+<section id="signed-out" class="card" hidden>
 <p><a id="sign-in" href="/oauth2/authorization/facebook">Sign in with Facebook</a></p>
 </section>
 
 <div aria-live="polite">
 <p id="message"></p>
-<section id="unavailable" hidden>
+<section id="unavailable" class="card" hidden>
 <p>The app could not be reached.</p>
 <p><button id="try-again" type="button">Try again</button></p>
 </section>

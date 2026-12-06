@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- DeedLeague's default logo: a heart on a gradient badge, in the default brand colours. -->
+  <!-- @spec WEB-BRAND-013 -->
+  <defs>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9B5DE5"/>
+      <stop offset="0.55" stop-color="#3A86FF"/>
+      <stop offset="1" stop-color="#FF8C42"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#badge)"/>
+  <path d="M32 50 C16 39 11 31 11 24 C11 17.5 16 13 22 13 C26.5 13 30 15.5 32 19 C34 15.5 37.5 13 42 13 C48 13 53 17.5 53 24 C53 31 48 39 32 50 Z"
+        fill="#FFFFFF"/>
+  <path d="M41 21 l1.6 3.4 3.7 .5 -2.7 2.6 .7 3.7 -3.3 -1.8 -3.3 1.8 .7 -3.7 -2.7 -2.6 3.7 -.5 Z" fill="#FF8C42"/>
+</svg>

@@ -1,0 +1,212 @@
+/*
+ * The web client's visual style. Design: docs/intent/web-client/web-client-design.md § Visual style
+ * Brand colours come from /brand.css as --brand-primary, --brand-secondary, --brand-accent and an
+ * -ink (black or white text colour) for each.
+ */
+
+/* Anton is self-hosted; its SIL Open Font License is served beside it at /fonts/OFL.txt. */
+/* @spec WEB-STYLE-008, WEB-PAGE-007 */
+@font-face {
+  font-family: "Anton";
+  src: url("/fonts/anton.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Always the dark style, whatever the browser's colour-scheme preference. */
+/* @spec WEB-STYLE-012 */
+:root {
+  color-scheme: only dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* @spec WEB-STYLE-001, WEB-STYLE-003, WEB-STYLE-007 */
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: #f5f3fa;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background-color: #120b1c;
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
+    linear-gradient(160deg, var(--brand-primary), var(--brand-accent), var(--brand-secondary));
+  background-attachment: fixed;
+}
+
+/* The content column: phone-sized, centred on wider screens. */
+/* @spec WEB-STYLE-002 */
+main {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+
+/* @spec WEB-STYLE-004 */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 20px;
+}
+
+/* @spec WEB-STYLE-013 */
+#logo {
+  height: 48px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* @spec WEB-STYLE-007 */
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: Anton, Impact, "Arial Narrow Bold", sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+h1 {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 2.25rem;
+}
+
+#tagline {
+  flex-basis: 100%;
+  margin: 0;
+  color: #e4dcf0;
+}
+
+/* Dark frosted glass. */
+/* @spec WEB-STYLE-005 */
+.card {
+  margin: 0 0 16px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+  background-color: rgba(18, 10, 28, 0.55);
+  color: #f5f3fa;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Without the blur, a translucent card over the bright gradient is hard to read. */
+/* @spec WEB-STYLE-006 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card {
+    background-color: rgba(18, 10, 28, 0.94);
+  }
+}
+
+.card[hidden] {
+  display: none;
+}
+
+.card p {
+  margin: 0 0 12px;
+}
+
+.card p:last-child {
+  margin-bottom: 0;
+}
+
+/* Sign in, Sign out and Try again: large, full width, in the secondary colour. */
+/* @spec WEB-STYLE-009 */
+#sign-in,
+#sign-out,
+#try-again {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background-color: var(--brand-secondary);
+  color: var(--brand-secondary-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#sign-out:disabled,
+#try-again:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* @spec WEB-STYLE-011 */
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+
+/* The signed-in person: a round picture, or initials on the accent colour. */
+/* @spec WEB-STYLE-010 */
+#picture,
+#initials {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+}
+
+#picture {
+  object-fit: cover;
+}
+
+#initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--brand-accent);
+  color: var(--brand-accent-ink);
+  font-family: Anton, Impact, "Arial Narrow Bold", sans-serif;
+  font-size: 1.5rem;
+}
+
+#picture[hidden],
+#initials[hidden] {
+  display: none;
+}
+
+#signed-in > p:first-of-type {
+  text-align: center;
+}
+
+#display-name {
+  font-weight: 700;
+}
+
+#message:empty {
+  display: none;
+}
+
+#message {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background-color: rgba(0, 0, 0, 0.45);
+}

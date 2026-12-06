@@ -5,15 +5,54 @@ Design: [web-client-design.md](web-client-design.md)
 "The page" means the web client's page served at `/` (`index.html` with its script `app.js`), as
 the browser shows it. "The application" means the DeedLeague Spring Boot application. The page's
 four states are **checking**, **signed in**, **signed out** and **unavailable**, as the design
-describes them.
+describes them. "The brand colours" are the primary, secondary and accent colours set by
+`BRAND_COLOUR_PRIMARY`, `BRAND_COLOUR_SECONDARY` and `BRAND_COLOUR_ACCENT` (or their defaults); a
+colour's "ink" is the text colour `/brand.css` gives for it. "The card" is the element showing the
+current state. "Controls" are **Sign in with Facebook**, **Sign out** and **Try again**.
 
 ## Serving the page
 
 - [x] **WEB-PAGE-001**: When a browser requests `/`, the application shall respond `200` with the web client's `index.html`.
-- [x] **WEB-PAGE-002**: The application shall serve `/`, `/index.html` and `/app.js` with the header `Cache-Control: no-cache`.
+- [x] **WEB-PAGE-002**: The application shall serve `/`, `/index.html`, `/app.js`, `/styles.css` and `/brand.css` with the header `Cache-Control: no-cache`.
 - [x] **WEB-PAGE-003**: The page shall set its viewport to the device width with an initial scale of 1.
-- [x] **WEB-PAGE-004**: The page shall fetch no resource (script, stylesheet, font, image or API request) from any origin other than its own, apart from the signed-in person's profile picture; following the **Sign in with Facebook** link is navigation, not a fetched resource.
+- [x] **WEB-PAGE-004**: The page shall fetch no resource (script, stylesheet, font, image or API request) from any origin other than its own, apart from the signed-in person's profile picture and a logo configured as an `https://` address; following the **Sign in with Facebook** link is navigation, not a fetched resource.
 - [x] **WEB-PAGE-005**: While JavaScript is turned off in the browser, the page shall show a message saying that the app needs JavaScript.
+- [x] **WEB-PAGE-006**: The application shall serve the Anton font file under `/fonts/` with a `Cache-Control` header whose `max-age` is `31536000`.
+- [x] **WEB-PAGE-007**: The application shall serve the text of Anton's SIL Open Font License at `/fonts/OFL.txt`.
+
+## Branding
+
+- [x] **WEB-BRAND-001**: When a branding variable is not set, the application shall use its default: `BRAND_NAME` `DeedLeague`; `BRAND_TAGLINE` `Track your good deeds and see who is the best`; `BRAND_COLOUR_PRIMARY` `#9B5DE5`; `BRAND_COLOUR_SECONDARY` `#FF8C42`; `BRAND_COLOUR_ACCENT` `#3A86FF`; `BRAND_LOGO_URL` `/brand/logo.svg`.
+- [x] **WEB-BRAND-002**: The application shall trim leading and trailing whitespace from every branding variable, and treat a value that is only whitespace as not set.
+- [x] **WEB-BRAND-003**: If `BRAND_COLOUR_PRIMARY`, `BRAND_COLOUR_SECONDARY` or `BRAND_COLOUR_ACCENT` is set to anything other than `#` followed by exactly six hexadecimal digits (either case), then the application shall stop at start-up with a message naming that variable.
+- [x] **WEB-BRAND-004**: If `BRAND_LOGO_URL` is set to anything other than a path starting with `/` whose second character is neither `/` nor `\`, or an address starting with `https://` that is an absolute URL with a host, then the application shall stop at start-up with a message naming the variable.
+- [x] **WEB-BRAND-005**: The page shall show the app name as its document title and as its only `<h1>`.
+- [x] **WEB-BRAND-006**: The page shall show the tagline directly after the `<h1>`.
+- [x] **WEB-BRAND-007**: The page shall show the logo beside the app name as an image with empty alternative text, and declare the logo as its icon (`<link rel="icon">`).
+- [x] **WEB-BRAND-008**: The application shall insert the name, tagline, logo and primary colour into the page HTML-escaped, so that markup or quotes in a value are shown literally and never interpreted, and shall replace each placeholder once, never searching an inserted value for further placeholders.
+- [x] **WEB-BRAND-009**: While JavaScript is turned off in the browser, the page shall still show the app name, tagline and logo.
+- [x] **WEB-BRAND-010**: When a browser requests `/brand.css`, the application shall respond `200` with a `text/css` stylesheet setting `--brand-primary`, `--brand-secondary` and `--brand-accent` on `:root` to the brand colours.
+- [x] **WEB-BRAND-011**: `/brand.css` shall set `--brand-primary-ink`, `--brand-secondary-ink` and `--brand-accent-ink` each to `#000000` when black has the higher WCAG contrast ratio against that brand colour, and to `#FFFFFF` otherwise.
+- [x] **WEB-BRAND-012**: The page shall set its `theme-color` to the primary colour in the HTML the application serves.
+- [x] **WEB-BRAND-013**: When a browser requests `/brand/logo.svg`, the application shall respond `200` with the default logo as `image/svg+xml`.
+- [x] **WEB-BRAND-014**: When a browser requests `/` or `/index.html`, the application shall respond with the filled page, in which none of `index.html`'s placeholders is left unfilled.
+- [x] **WEB-BRAND-015**: If the logo fails to load, then the page shall hide the logo image, leaving the app name and tagline in place.
+
+## Visual style
+
+- [x] **WEB-STYLE-001**: At a viewport width of 375px, the page shall not scroll horizontally, including when the app name is 40 characters with no spaces.
+- [x] **WEB-STYLE-002**: At a viewport wider than 480px, the page shall keep its content in a column at most 480px wide, centred horizontally.
+- [x] **WEB-STYLE-003**: The page shall fill the viewport with a gradient running through the primary, accent and secondary colours in that order, under a darkening layer.
+- [x] **WEB-STYLE-004**: In every state, and while JavaScript is turned off, the page shall show the logo, the app name and the tagline above the card; while JavaScript is turned off, the message that the app needs JavaScript shall be on the card.
+- [x] **WEB-STYLE-005**: The card shall have a translucent dark background, rounded corners, a backdrop blur, and white or near-white text.
+- [x] **WEB-STYLE-006**: Where the browser does not support backdrop blur, the card's background shall be at least 90% opaque.
+- [x] **WEB-STYLE-007**: The page shall show the `<h1>` and other headings in capitals with the font stack `Anton, Impact, "Arial Narrow Bold", sans-serif`, and body text in the system font.
+- [x] **WEB-STYLE-008**: The page shall declare Anton with `font-display: swap`.
+- [x] **WEB-STYLE-009**: Each control shall be at least 44px tall, span the card's content width, and have the secondary colour as its background and the secondary colour's ink as its text colour.
+- [x] **WEB-STYLE-010**: The profile picture and the initials shall be shown as circles, the initials on the accent colour with the accent colour's ink as their text colour.
+- [x] **WEB-STYLE-011**: When a control receives keyboard focus, the page shall show a focus outline at least 2px wide around it.
+- [x] **WEB-STYLE-012**: The page shall look the same whether the browser prefers a light or a dark colour scheme.
+- [x] **WEB-STYLE-013**: The page shall show the logo in a box 48px tall and no wider than the content column, with the image scaled to fit inside the box without distortion.
 
 ## States
 
