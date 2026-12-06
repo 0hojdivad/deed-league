@@ -35,14 +35,20 @@ class PageServingTest extends UiTest {
         Browser.Response r = browser().get("/");
         assertEquals(200, r.status());
         assertTrue(r.header("Content-Type").orElse("").startsWith("text/html"), "not HTML: " + r.header("Content-Type"));
-        assertEquals(index().replace("\r\n", "\n"), r.body().replace("\r\n", "\n"));
+        // The served page is index.html with its branding placeholders filled in.
+        String body = r.body().replace("\r\n", "\n");
+        for (String line : index().replace("\r\n", "\n").split("\n")) {
+            if (!line.contains("{{brand.")) {
+                assertTrue(body.contains(line), "served page is missing a line of index.html: " + line);
+            }
+        }
     }
 
     // @spec WEB-PAGE-002
     @Test
     void pageAndScriptAreRevalidated() {
         Browser b = browser();
-        for (String path : List.of("/", "/index.html", "/app.js")) {
+        for (String path : List.of("/", "/index.html", "/app.js", "/styles.css", "/brand.css")) {
             Browser.Response r = b.get(path);
             assertEquals(200, r.status(), path);
             assertEquals("no-cache", r.header("Cache-Control").orElse("").strip(), path + " Cache-Control");
@@ -73,6 +79,24 @@ class PageServingTest extends UiTest {
                 .filter(u -> !URI.create(u).getPath().endsWith("/dialog/oauth"))
                 .toList();
         assertTrue(foreign.isEmpty(), "fetched from other origins: " + foreign);
+    }
+
+    // @spec WEB-PAGE-006
+    @Test
+    void fontIsCachedForAYear() {
+        Browser.Response r = browser().get("/fonts/anton.woff2");
+        assertEquals(200, r.status());
+        assertTrue(r.header("Content-Type").orElse("").startsWith("font/woff2"), "not woff2: " + r.header("Content-Type"));
+        assertTrue(Pattern.compile("(^|[,\\s])max-age=31536000($|[,\\s])").matcher(r.header("Cache-Control").orElse("")).find(),
+                "Cache-Control: " + r.header("Cache-Control"));
+    }
+
+    // @spec WEB-PAGE-007
+    @Test
+    void fontLicenceIsServed() {
+        Browser.Response r = browser().get("/fonts/OFL.txt");
+        assertEquals(200, r.status());
+        assertTrue(r.body().contains("SIL OPEN FONT LICENSE"), "not the SIL Open Font License");
     }
 
     // @spec WEB-PAGE-005

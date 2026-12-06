@@ -31,7 +31,10 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
  *   <li>{@code #display-name}, {@code #picture} (the img), {@code #initials}, {@code #sign-out}
  *       in the signed-in state; {@code #sign-in} in the signed-out state; {@code #try-again} in the
  *       unavailable state;</li>
- *   <li>{@code #message}: the live region holding the outcome and error messages.</li>
+ *   <li>{@code #message}: the live region holding the outcome and error messages;</li>
+ *   <li>{@code main}: the content column; inside it, a {@code header} holding the logo
+ *       {@code #logo} (an img), the only {@code h1} (the app name) and {@code #tagline};</li>
+ *   <li>{@code .card}: each state container is a card, and so is {@code #needs-javascript}.</li>
  * </ul>
  * Profile pictures in these tests live on {@code https://pictures.test/}, which tests route.
  */

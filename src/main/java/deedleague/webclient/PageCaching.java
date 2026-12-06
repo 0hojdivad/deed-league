@@ -13,22 +13,27 @@ import java.io.IOException;
 import java.util.Set;
 
 /**
- * The page and its script are served with {@code Cache-Control: no-cache}, so after a deploy
- * browsers check for the new version instead of running a cached old one. Set before anything
- * else writes headers, so Spring Security's default cache headers leave it alone.
+ * The page, its script and its stylesheets are served with {@code Cache-Control: no-cache}, so after
+ * a deploy or a branding change browsers check for the new version instead of using a cached old
+ * one. The font never changes under the same name, so it is cached for a year. Set before anything
+ * else writes headers, so Spring Security's default cache headers leave them alone.
  */
-// @spec WEB-PAGE-001, WEB-PAGE-002
+// @spec WEB-PAGE-002, WEB-PAGE-006
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class PageCaching extends OncePerRequestFilter {
 
-    private static final Set<String> PAGE_FILES = Set.of("/", "/index.html", "/app.js");
+    private static final Set<String> PAGE_FILES = Set.of("/", "/index.html", "/app.js", "/styles.css", "/brand.css");
+    private static final String FONTS = "/fonts/";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (PAGE_FILES.contains(request.getRequestURI())) {
+        String path = request.getRequestURI();
+        if (PAGE_FILES.contains(path)) {
             response.setHeader("Cache-Control", "no-cache");
+        } else if (path.startsWith(FONTS) && path.endsWith(".woff2")) {
+            response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
         }
         chain.doFilter(request, response);
     }

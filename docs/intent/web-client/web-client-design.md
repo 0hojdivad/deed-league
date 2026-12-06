@@ -7,28 +7,31 @@ prefix: WEB
 
 ## Context and Design Philosophy
 
-This component is what a person sees in their browser. In this version it is a single, unstyled
-page at `/` whose job is to prove Facebook sign-in end to end on the deployed app: it lets a person
-sign in, shows who they are signed in as, or that sign-in did not complete, and lets them sign out.
-The visual style, branding, navigation and the social-feature pages are designed later (see
-*Open Questions & Future Decisions*), on top of this page.
+This component is what a person sees in their browser. In this version it is a single page at `/`,
+branded and styled, whose job is to prove Facebook sign-in end to end on the deployed app: it lets
+a person sign in, shows who they are signed in as, or that sign-in did not complete, and lets them
+sign out. Navigation and the social-feature pages are designed later (see *Open Questions & Future
+Decisions*), on top of this page and its style.
 
-Two principles shape it:
+Three principles shape it:
 
 - **The server is the only source of truth about sign-in.** The page never guesses: it asks
   `GET /api/me` and shows what the answer means.
-- **Plain web platform, no build step.** One HTML file and one JavaScript module, served as static
-  files by Spring Boot, using only what current mobile browsers provide.
+- **Plain web platform, no build step.** One HTML file, one JavaScript module and plain CSS, served
+  by Spring Boot, using only what current mobile browsers provide.
+- **One build, many brands.** The app's name, tagline, colours and logo come from environment
+  variables, so the same jar can run under another brand without a rebuild.
 
 ## The page
 
-`/` serves `index.html` and its script `app.js`, both static files of the application. `/`,
-`/index.html` and `/app.js` are served with `Cache-Control: no-cache`, so after a deploy browsers check for the new version instead of running a
-cached old one. The page has a viewport set for phones and readable default text without any
-stylesheet. It fetches nothing (scripts, styles, fonts, images, API calls) from other sites except
-the profile picture; the sign-in link navigates to Facebook, which is not a fetch. A message saying the app
-needs JavaScript is part of the page and is removed by the script as soon as it runs, so it stays
-visible when JavaScript is off.
+`/` serves `index.html` and its script `app.js`. `/`, `/index.html`, `/app.js`, `/styles.css` and
+`/brand.css` are served with `Cache-Control: no-cache`, so after a deploy or a branding change
+browsers check for the new version instead of using a cached old one. The page has a viewport set
+for phones. It fetches nothing (scripts, styles, fonts, images, API calls) from other sites except
+the profile picture and a logo configured as an `https` address (see *Branding*); the sign-in link
+navigates to Facebook, which is not a fetch. A message saying the app needs JavaScript is part of
+the page and is removed by the script as soon as it runs, so it stays visible when JavaScript is
+off.
 
 When the page loads it requests `GET /api/me` and shows exactly one of four states. Until the answer
 arrives it shows **Checking**: "Checking sign-in…". Then:
@@ -74,6 +77,76 @@ The sign-in link and the buttons are real `<a>` and `<button>` elements, the pic
 display name as its alternative text, and the outcome and error messages are in a polite live
 region so screen readers announce them.
 
+## Branding
+
+Six settings, each an environment variable with a default. As everywhere in the app, an empty
+value counts as unset, so the default applies.
+
+| Setting | Variable | Default |
+|---|---|---|
+| App name | `BRAND_NAME` | `DeedLeague` |
+| Tagline | `BRAND_TAGLINE` | `Track your good deeds and see who is the best` |
+| Primary colour | `BRAND_COLOUR_PRIMARY` | mauve, `#9B5DE5` |
+| Secondary colour | `BRAND_COLOUR_SECONDARY` | orange, `#FF8C42` |
+| Accent colour | `BRAND_COLOUR_ACCENT` | blue, `#3A86FF` |
+| Logo | `BRAND_LOGO_URL` | `/brand/logo.svg`, a simple mark shipped with the app |
+
+Every value is trimmed of leading and trailing whitespace, and a value that is only whitespace
+counts as unset. The name and tagline are any text. A colour is six-digit hex, `#RRGGBB` (either case). The logo is a
+path on this site starting with `/`, or an `https://` address with a host; a value starting with `//` or `/\`
+is not a path on this site, since browsers read it as an address on another site. A colour or logo value of any other
+form stops the application at start-up with a message naming the variable, as a missing required
+setting does, so a typo is found at deploy rather than as a broken page. Three-digit colours such as `#F80` are
+not accepted. The settings are read at start-up, so a change takes effect when the application
+restarts (`infra/write-env.sh` restarts it after writing the environment file).
+
+### Filling the page
+
+The server fills the name, tagline, logo and primary colour into `index.html` when serving it, so
+they show before any script runs. `index.html` holds placeholders, which the server replaces once at
+start-up with the HTML-escaped values; a name or tagline containing markup is shown literally. Each
+placeholder is replaced once, and an inserted value is never searched for further placeholders.
+`/` and `/index.html` both serve the filled page; the unfilled file is never served. The name is the
+page title and the main heading, the tagline sits under it, and the logo is shown beside the name
+(with empty alternative text, since the name is next to it) and is the page's icon. The logo is
+shown in a box 48px tall and no wider than the column, scaled to fit inside it without distortion. If it fails to load, the
+page hides it, leaving the name and tagline.
+
+The colours are served as a small stylesheet, `/brand.css`, generated at start-up, which sets them
+as CSS custom properties: `--brand-primary`, `--brand-secondary` and `--brand-accent`. For each
+colour it also sets an *ink* colour (`--brand-primary-ink` and so on): black or white, whichever has
+the higher contrast against that colour, for text drawn on it. The page's `theme-color` (the
+browser bar colour on phones) is the primary colour.
+
+## Visual style
+
+The page is designed for phone widths (about 375px) first; on wider screens the content keeps a
+phone-sized column, at most 480px wide, centred.
+
+- **Background:** a gradient across the whole viewport from the primary colour through the accent
+  colour to the secondary colour, darkened so white text and the cards stand out. The page is always
+  this dark style; there is no light theme.
+- **Cards:** each state is shown on a dark, translucent, frosted-glass card (a blurred backdrop,
+  rounded corners, a faint light border). Where the browser cannot blur the backdrop, the card is
+  more opaque instead, so its text stays readable.
+- **Type:** the app name and headings use **Anton**, self-hosted, in capitals; body text uses the
+  system font. If Anton cannot load, headings fall back to Impact, then Arial Narrow Bold, then any
+  sans-serif font. Text on the cards is white or near-white. Long words wrap rather than making the
+  page scroll sideways.
+- **Header:** the logo, the app name and the tagline sit above the card in every state, and with
+  JavaScript off, when the card holds the message that the app needs JavaScript.
+- **Controls:** **Sign in with Facebook**, **Sign out** and **Try again** are large, full-width
+  buttons at least 44px tall, in the secondary colour with its ink colour for text. The sign-in
+  control stays a link that looks like a button.
+- **Signed in:** the profile picture (or the initials, on an accent-colour disc) is a circle, above
+  the display name.
+- **Focus:** every control has a clearly visible focus outline.
+
+Anton's `.woff2` file and its licence (SIL Open Font License) are part of the application, served
+from `/fonts/`. The font is used with `font-display: swap`, so text shows in a fallback font rather
+than staying invisible while it loads. The font file never changes under the same name, so it is
+served with a cache lifetime of one year.
+
 ## Testing
 
 The page is tested with Playwright for Java, driving the Chrome installed on the machine (and on
@@ -84,7 +157,7 @@ tests. No browser is downloaded by the build.
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
-| Scope of this version | One unstyled page: sign in, the outcome, sign out | The full styled shell with branding and navigation | Proving Facebook sign-in on the deployed app comes first; styling and pages build on a working sign-in. |
+| Scope of this version | One branded, styled page: sign in, the outcome, sign out | Adding navigation and pages now | Proving Facebook sign-in on the deployed app comes first; navigation and pages build on a working sign-in and an established style. |
 | Where sign-in state comes from | `GET /api/me` on every load | Remembering the state in browser storage | The session can end on the server (expiry, sign-out elsewhere, a deleted user); asking each time is always right. |
 | Inserting the display name | As text (`textContent`) | Building HTML strings | Facebook names are user-controlled; inserting them as HTML would allow script injection. |
 | Missing or broken picture | The person's initials | A generic silhouette; nothing | Facebook's picture links expire; initials still tell people apart without an image file. |
@@ -93,24 +166,29 @@ tests. No browser is downloaded by the build.
 | Message when JavaScript is off | A paragraph in the page that the script removes | A `<noscript>` element | Browser automation that turns scripts off still parses `<noscript>` as if they were on, so its message could not be tested; a removed paragraph behaves the same for people. |
 | `signin=failed` after showing it | Removed from the address bar | Left in place | A reload, or a bookmark of the page, would otherwise show a stale failure. |
 | Browser tests | Playwright for Java with the installed Chrome | Node's test runner with jsdom; HtmlUnit | Tests what people actually see in a real browser while keeping the build Java-only; HtmlUnit's JavaScript engine lags real browsers, and Node would add a second toolchain. |
-| App name on the page | Not shown | Hard-coding "DeedLeague" | Branding comes from environment variables and is designed with the visual style; the page's text works without a name until then. |
+| Where branding comes from | Environment variables with defaults | Hard-coding the brand in the files | The same jar can run under another brand; the defaults mean a deployment needs no branding settings. |
+| How branding reaches the page | Name, tagline and logo filled into `index.html` at start-up; colours in a generated `/brand.css` | A template engine; the script fetching the brand and filling it in | Filled-in HTML shows the brand before any script runs; a few placeholders do not justify a template engine. Colours in a stylesheet rather than an inline `<style>` keep a future Content-Security-Policy free of inline styles. |
+| Invalid colour or logo setting | Start-up fails, naming the variable | Falling back to the default | A typo in a deployment setting should be noticed at deploy, not hidden behind a page that looks different from what was configured. |
+| Text on brand colours | Black or white, picked for contrast at start-up | Always white; a configured ink colour per brand colour | Any configured colour stays readable, without more settings. |
+| Logo source | A path on this site or an `https` address | Site paths only | An operator can use their own logo without rebuilding the jar; a site path keeps the "nothing from other sites" property when that matters. |
+| Display font | Anton, self-hosted | Pricedown | Anton is free under the SIL Open Font License; Pricedown needs a paid webfont licence. Self-hosting means no third party sees visitors' addresses. |
+| Colour scheme | Always dark | A light theme following the system setting | The frosted-glass style is designed dark; one scheme is one thing to keep readable. |
+| Frosted glass where unsupported | A more opaque card | No fallback | Without the blur, a translucent card over a bright gradient can make text hard to read. |
 
 ## Open Questions & Future Decisions
 
 ### Deferred
 
-1. **Visual style.** Mauve, orange and blue gradients, dark frosted-glass cards, and a bold display
-   font. Anton (SIL Open Font License) can be self-hosted freely; Pricedown needs a paid MyFonts
-   webfont licence before it can be used on the website, so the display font is to be chosen with
-   the style.
-2. **Branding.** Decided: the server fills the app name and colours from environment variables
-   (with defaults) into `index.html`, so they show before any script runs.
-3. **Fonts.** Decided: font files are self-hosted, so no third party sees visitors' addresses.
-4. **Routing.** Decided: the History API, with clean paths such as `/friends`. When a second page
+1. **Navigation and layout for more pages.** A header or tab bar, designed when a second page
+   exists.
+2. **Routing.** Decided: the History API, with clean paths such as `/friends`. When a second page
    exists, every page path outside `/api` serves `index.html`, which changes the platform's handling
    of unknown pages.
-5. **Security headers.** A Content-Security-Policy and related headers, to be set with the styled
-   shell once its resources (fonts, picture hosts) are known.
+3. **Security headers.** A Content-Security-Policy and related headers. The page's resources are now
+   known (its own files, Facebook's picture host, and a configured `https` logo host); the policy is
+   to be set as its own change.
+4. **Touch icon.** iOS uses a PNG `apple-touch-icon` for home-screen icons rather than the SVG
+   icon; a PNG would need generating from the configured logo.
 
 ## References
 
