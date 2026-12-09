@@ -23,7 +23,7 @@ import java.util.Set;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class PageCaching extends OncePerRequestFilter {
 
-    private static final Set<String> PAGE_FILES = Set.of("/", "/index.html", "/friends", "/app.js", "/styles.css", "/brand.css");
+    private static final Set<String> PAGE_FILES = Set.of("/", "/index.html", "/friends", "/deeds", "/app.js", "/styles.css", "/brand.css");
     private static final String JOIN = "/join/";
     private static final String FONTS = "/fonts/";
 

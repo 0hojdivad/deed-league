@@ -92,7 +92,7 @@ never by a pronoun.
 
 | Invitation | Preview title | Message |
 |---|---|---|
-| Personal link | *Dave* wants to keep score of good deeds with you | Join *Dave* on DeedLeague, where the favours friends do for each other earn points. A coffee is 1 point; a kidney is 100. |
+| Personal link | *Dave* wants to keep score of good deeds with you | Join *Dave* on DeedLeague, where the favours friends do for each other earn points. |
 | Deed invitation; the inviter did the deed | *Dave* did you a good deed worth *30* points | *Dave* has logged a good deed for you on DeedLeague. Join to confirm it, or haggle over the points, and start keeping score. |
 | Deed invitation; the inviter received the deed | *Dave* wants to thank you with *30* points | *Dave* has given you *30* points on DeedLeague for a good deed you did. Join to claim them and start keeping score. |
 
@@ -233,7 +233,10 @@ Wording on these pages:
 - **Web client.** These are the client's first pages beyond `/`, so its History API routing is needed
   now: page paths outside `/api` serve the page, which shows the right view.
 - **Deeds.** Recording a deed with someone not yet on DeedLeague makes a deed invitation here;
-  accepting it hands the deed to the deeds component, and withdrawing the deed cancels it. Friends
+  accepting it hands the deed to the deeds component, withdrawing the deed cancels it, and the deed's
+  creator can be given its link again while it works. Friends tells deeds when a friendship ends (in
+  the same transaction) and when a deed invitation expires unanswered (within a minute), so deeds can
+  withdraw the pending deeds concerned. Friends
   reaches deeds through a small interface (a deed's summary for the invitation, and handing the deed
   over), so it can be built and tested before the deeds component exists.
 

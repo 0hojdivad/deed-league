@@ -1,17 +1,19 @@
 // The web client's script. Designs: docs/intent/web-client/web-client-design.md and
-// docs/intent/friends/friends-design.md (the friends and invitation views).
+// docs/intent/friends/friends-design.md (the friends and invitation views) and
+// docs/intent/deeds/deeds-design.md (the deeds view and balances).
 //
 // The page asks the server who is signed in (GET /api/me) and shows the view for its path: home at
-// "/", friends at "/friends", and the invitation at "/join/<token>". It never guesses from local
+// "/", deeds at "/deeds", friends at "/friends", and the invitation at "/join/<token>". It never guesses from local
 // storage. Links between views change the address with the History API, without reloading.
 
-const CONTAINERS = ['checking', 'signed-in', 'signed-out', 'unavailable', 'friends', 'invitation'];
+const CONTAINERS = ['checking', 'signed-in', 'signed-out', 'unavailable', 'friends', 'deeds', 'invitation'];
 const ME_TIMEOUT_MS = 10_000;
 const SIGN_IN_FAILED = "Sign-in with Facebook didn't complete. Please try again.";
 const SIGN_OUT_FAILED = "Sign-out didn't work. Please try again.";
 const FACEBOOK_FOUND = 'Your Facebook friends on DeedLeague are now in your suggestions.';
 const FACEBOOK_FAILED = "Your Facebook friends couldn't be found. Please try again.";
 const SOMETHING_FAILED = "That didn't work. Please try again.";
+const DEED_CHANGED = 'That deed has changed. Here it is as it is now.';
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,6 +41,9 @@ function currentView() {
   if (path === '/friends') {
     return 'friends';
   }
+  if (path === '/deeds') {
+    return 'deeds';
+  }
   if (path.startsWith('/join/')) {
     return 'invitation';
   }
@@ -47,7 +52,7 @@ function currentView() {
 
 /** Whether a same-site path is one of the page's views (and so needs no reload). */
 function isView(path) {
-  return path === '/' || path === '/friends' || path.startsWith('/join/');
+  return path === '/' || path === '/friends' || path === '/deeds' || path.startsWith('/join/');
 }
 
 /**
@@ -85,7 +90,7 @@ async function askMe() {
 }
 
 /** Shows what an askMe() answer means for the current view. */
-// @spec WEB-STATE-003, WEB-STATE-004, WEB-STATE-005, WEB-ROUTE-002, FRND-UI-006
+// @spec WEB-STATE-003, WEB-STATE-004, WEB-STATE-005, WEB-ROUTE-002, FRND-UI-006, DEED-UI-008
 function render(answer) {
   me = answer.state === 'signed-in' ? answer.me : null;
   const view = currentView();
@@ -99,6 +104,9 @@ function render(answer) {
   } else if (view === 'friends') {
     show('friends');
     showFriends();
+  } else if (view === 'deeds') {
+    show('deeds');
+    showDeeds();
   } else {
     showPerson(answer.me);
     show('signed-in');
@@ -336,10 +344,10 @@ async function act(method, path, body) {
 /** Fills the friends view from the API. */
 // @spec FRND-UI-001, FRND-UI-003, FRND-UI-004
 async function showFriends() {
-  const [friendsR, requestsR, suggestionsR, linkR] = await Promise.all([
+  const [friendsR, requestsR, suggestionsR, linkR, balancesR] = await Promise.all([
     api('GET', '/api/friends'), api('GET', '/api/friend-requests'),
-    api('GET', '/api/suggestions'), api('GET', '/api/invite-link')]);
-  if ([friendsR, requestsR, suggestionsR, linkR].some((r) => r === null || r.status !== 200)) {
+    api('GET', '/api/suggestions'), api('GET', '/api/invite-link'), api('GET', '/api/balances')]);
+  if ([friendsR, requestsR, suggestionsR, linkR, balancesR].some((r) => r === null || r.status !== 200)) {
     render(await askMe());
     return;
   }
@@ -347,14 +355,19 @@ async function showFriends() {
   const requests = await json(requestsR);
   const suggestions = await json(suggestionsR);
   personalLink = await json(linkR);
+  const balances = new Map((await json(balancesR)).map((b) => [b.friend.id, b]));
 
-  $('friend-list').replaceChildren(...friends.map((f) => personItem(f, 'data-user-id', f.id, [
-    ['remove secondary', 'Remove', async () => {
-      if (confirm(`Remove ${f.displayName} from your friends?`)) {
-        await act('DELETE', `/api/friends/${f.id}`);
-      }
-    }],
-  ])));
+  $('friend-list').replaceChildren(...friends.map((f) => {
+    const li = personItem(f, 'data-user-id', f.id, [
+      ['remove secondary', 'Remove', async () => {
+        if (confirm(`Remove ${f.displayName} from your friends?`)) {
+          await act('DELETE', `/api/friends/${f.id}`);
+        }
+      }],
+    ]);
+    li.querySelector('.person-name').after(element('span', 'balance', balanceText(f, balances.get(f.id))));
+    return li;
+  }));
   $('no-friends').hidden = friends.length > 0;
 
   $('incoming').replaceChildren(...requests.incoming.map((r) => personItem(r.user, 'data-request-id', r.id, [
@@ -376,11 +389,225 @@ async function showFriends() {
   $('invite-link').textContent = personalLink.url;
 }
 
+/** "You're 12 ahead", "Sam is 30 ahead" or "All square". */
+// @spec DEED-BAL-002
+function balanceText(friend, balance) {
+  const mine = balance ? balance.mine : 0;
+  const theirs = balance ? balance.theirs : 0;
+  if (mine > theirs) {
+    return `You're ${mine - theirs} ahead`;
+  }
+  if (theirs > mine) {
+    return `${friend.displayName} is ${theirs - mine} ahead`;
+  }
+  return 'All square';
+}
+
 async function resetLink() {
   if (confirm('Make a new link? Your current link will stop working.')) {
     await act('POST', '/api/invite-link/reset');
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The deeds view
+
+let newInviteLink = null;
+
+/** A fresh copy of the points guide. */
+// @spec DEED-GUIDE-001
+function pointsGuide() {
+  return $('points-guide').content.firstElementChild.cloneNode(true);
+}
+
+/** Today in the browser's time zone, as YYYY-MM-DD. */
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Runs a deeds API call and redraws the view; a changed deed or other failure says so. */
+// @spec DEED-UI-007
+async function deedAct(method, path, body) {
+  const response = await api(method, path, body);
+  if (response === null || response.status >= 400) {
+    const problem = response === null ? null : await json(response);
+    say(problem && problem.error === 'deed_changed' ? DEED_CHANGED : SOMETHING_FAILED);
+  } else {
+    say('');
+  }
+  await showDeeds();
+}
+
+function deedButton(className, label, action) {
+  const b = element('button', className, label);
+  b.type = 'button';
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await action();
+    } finally {
+      b.disabled = false;
+    }
+  };
+  return b;
+}
+
+/** One deed: who with, who did it, what, points, day and status (all as text), and its buttons. */
+// @spec DEED-UI-003, DEED-UI-004, DEED-UI-005, DEED-UI-006
+function deedItem(d, list) {
+  const li = element('li');
+  li.setAttribute('data-deed-id', String(d.id));
+  const other = d.with ? d.with.displayName : d.inviteeName;
+  const summary = d.iDidIt ? `You did this for ${other}` : `${other} did this for you`;
+  li.append(element('span', 'deed-who', summary));
+  li.append(element('span', 'deed-description', d.description));
+  li.append(element('span', 'deed-meta', `${d.points} points · ${d.happenedOn} · ${d.status}`));
+  const actions = element('span', 'deed-actions');
+  const url = `/api/deeds/${d.id}`;
+  if (list === 'waiting-on-me' && d.status === 'pending') {
+    actions.append(deedButton('confirm', 'Confirm', () => deedAct('POST', `${url}/confirm`)));
+    actions.append(deedButton('decline secondary', 'Decline', () => deedAct('POST', `${url}/decline`)));
+    if (d.changes < 3) {
+      actions.append(deedButton('change-points secondary', 'Change points', async () => openPointsEditor(li, d)));
+    }
+  }
+  if (list === 'waiting-on-me' && d.removalAskedBy === 'them') {
+    li.append(element('span', 'deed-meta', `${other} asks to remove this deed`));
+    actions.append(deedButton('agree', 'Agree', () => deedAct('POST', `${url}/removal/agree`)));
+    actions.append(deedButton('refuse secondary', 'Refuse', () => deedAct('POST', `${url}/removal/refuse`)));
+  }
+  if (list === 'waiting-on-them' && d.status === 'pending' && d.iCreatedIt) {
+    actions.append(deedButton('withdraw secondary', 'Withdraw', () => deedAct('POST', `${url}/withdraw`)));
+  }
+  if (d.removalAskedBy === 'me') {
+    actions.append(deedButton('cancel-removal secondary', 'Cancel request', () => deedAct('DELETE', `${url}/removal`)));
+  }
+  if (list === 'deed-history' && d.status === 'confirmed' && d.removalAskedBy === null) {
+    actions.append(deedButton('ask-remove secondary', 'Ask to remove', () => deedAct('POST', `${url}/removal`)));
+  }
+  li.append(actions);
+  if (typeof d.inviteLink === 'string') {
+    const invite = element('span', 'deed-invite');
+    invite.append(element('span', 'invite-link link-text', d.inviteLink));
+    const share = element('button', 'share-link secondary', 'Share');
+    share.type = 'button';
+    const copy = element('button', 'copy-link secondary', 'Copy link');
+    copy.type = 'button';
+    invite.append(share, copy);
+    li.append(invite);
+    setUpSharing(invite, () => ({ url: d.inviteLink, title: '', message: d.description }));
+  }
+  return li;
+}
+
+/** The inline editor for changing a deed's points, with the guide beside it. */
+// @spec DEED-UI-003, DEED-GUIDE-001
+function openPointsEditor(li, d) {
+  if (li.querySelector('.points-editor')) {
+    return;
+  }
+  const editor = element('span', 'points-editor');
+  const input = element('input', 'points-input');
+  input.type = 'number';
+  input.min = '1';
+  input.max = '100';
+  input.step = '1';
+  input.value = String(d.points);
+  input.setAttribute('aria-label', 'New points (1 to 100)');
+  editor.append(input, deedButton('save-points', 'Save points',
+    () => deedAct('POST', `/api/deeds/${d.id}/points`, { points: Number(input.value) })), pointsGuide());
+  li.append(editor);
+  input.focus();
+}
+
+/** Fills the deeds view: the form's friends, and the three lists. */
+// @spec DEED-UI-001, DEED-UI-003, DEED-UI-004, DEED-UI-005
+async function showDeeds() {
+  const [friendsR, deedsR] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/deeds')]);
+  if ([friendsR, deedsR].some((r) => r === null || r.status !== 200)) {
+    render(await askMe());
+    return;
+  }
+  const friends = await json(friendsR);
+  const deeds = await json(deedsR);
+  const select = $('deed-with');
+  const chosen = select.value;
+  const options = friends.map((f) => {
+    const o = element('option', '', f.displayName);
+    o.value = String(f.id);
+    return o;
+  });
+  const invitee = element('option', '', 'Someone not on DeedLeague yet');
+  invitee.value = 'invitee';
+  const choose = element('option', '', 'Choose who…');
+  choose.value = '';
+  choose.disabled = true;
+  select.replaceChildren(choose, ...options, invitee);
+  select.value = '';
+  if ([...select.options].some((o) => o.value === chosen)) {
+    select.value = chosen;
+  }
+  $('invitee-row').hidden = select.value !== 'invitee';
+  if (!$('new-day').value) {
+    $('new-day').value = localToday();
+  }
+  if (!$('record-deed').querySelector('.points-guide')) {
+    $('new-points').parentElement.after(pointsGuide());
+  }
+  $('waiting-on-me').replaceChildren(...deeds.waitingOnMe.map((d) => deedItem(d, 'waiting-on-me')));
+  $('waiting-on-them').replaceChildren(...deeds.waitingOnThem.map((d) => deedItem(d, 'waiting-on-them')));
+  $('deed-history').replaceChildren(...deeds.history.map((d) => deedItem(d, 'deed-history')));
+}
+
+/** Records the deed in the form; a deed with an invitee shows its link to share. */
+// @spec DEED-UI-001, DEED-UI-002
+async function recordDeed(event) {
+  event.preventDefault();
+  const button = $('record');
+  button.disabled = true;
+  try {
+    const withValue = $('deed-with').value;
+    if (withValue === '') {
+      say(`Please check the ${FIELD_NAMES.with}.`);
+      return;
+    }
+    const body = {
+      iDidIt: document.querySelector('input[name=who]:checked').value === 'me',
+      description: $('new-description').value,
+      points: Number($('new-points').value),
+      happenedOn: $('new-day').value,
+    };
+    if (withValue === 'invitee') {
+      body.inviteeName = $('invitee-name').value;
+    } else {
+      body.friendId = Number(withValue);
+    }
+    const response = await api('POST', '/api/deeds', body);
+    const result = response === null ? null : await json(response);
+    if (response !== null && response.status === 201) {
+      say('');
+      $('new-description').value = '';
+      $('invitee-name').value = '';
+      newInviteLink = result.inviteLink ? { url: result.inviteLink, title: '', message: result.description } : null;
+      $('new-invite-link').textContent = newInviteLink ? newInviteLink.url : '';
+      $('new-invite').hidden = newInviteLink === null;
+    } else if (result && result.error === 'invalid_deed') {
+      say(`Please check the ${FIELD_NAMES[result.field] ?? 'deed'}.`);
+    } else if (result && result.error === 'too_many_pending') {
+      say('Too many deeds are already waiting on them. Wait for some answers first.');
+    } else {
+      say(SOMETHING_FAILED);
+    }
+  } finally {
+    button.disabled = false;
+  }
+  await showDeeds();
+}
+
+const FIELD_NAMES = {
+  with: 'person', description: 'description', points: 'points (1 to 100)', happenedOn: 'day', inviteeName: 'name',
+};
 
 // ---------------------------------------------------------------------------------------------
 // The invitation view
@@ -543,6 +770,11 @@ $('accept').addEventListener('click', acceptInvitation);
 $('no-thanks').addEventListener('click', declineInvitation);
 $('reset-link').addEventListener('click', resetLink);
 setUpSharing($('friends'), () => personalLink);
+setUpSharing($('new-invite'), () => newInviteLink);
+$('record-deed').addEventListener('submit', recordDeed);
+$('deed-with').addEventListener('change', () => {
+  $('invitee-row').hidden = $('deed-with').value !== 'invitee';
+});
 setUpSharing($('invitation-own'), ownInvitationLink);
 
 // Shown again from the back/forward cache: the session may have changed, so ask again.

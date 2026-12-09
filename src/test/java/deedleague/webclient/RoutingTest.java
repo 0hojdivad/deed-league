@@ -19,7 +19,7 @@ class RoutingTest extends UiTest {
     void viewPathsServeTheFilledPage() {
         Browser b = browser();
         String home = b.get("/").body();
-        for (String path : List.of("/friends", "/join/AbCdEfGhIjKlMnOpQrSt_-", "/join/anything")) {
+        for (String path : List.of("/friends", "/deeds", "/join/AbCdEfGhIjKlMnOpQrSt_-", "/join/anything")) {
             Browser.Response r = b.get(path);
             assertEquals(200, r.status(), path);
             assertEquals("no-cache", r.header("Cache-Control").orElse("").strip(), path);
@@ -37,8 +37,12 @@ class RoutingTest extends UiTest {
         page.navigate(url("/friends"));
         assertThat(page.locator("#friends")).isVisible();
         assertThat(page.locator("#signed-in")).isHidden();
+        page.navigate(url("/deeds"));
+        assertThat(page.locator("#deeds")).isVisible();
+        assertThat(page.locator("#friends")).isHidden();
         page.navigate(url("/join/AbCdEfGhIjKlMnOpQrSt_-"));
         assertThat(page.locator("#invitation")).isVisible();
+        assertThat(page.locator("#deeds")).isHidden();
         assertThat(page.locator("#friends")).isHidden();
         page.navigate(url("/"));
         assertThat(page.locator("#signed-in")).isVisible();
@@ -52,6 +56,8 @@ class RoutingTest extends UiTest {
         signInInPage(newPerson("Navigator"));
         assertThat(page.locator("#friends-link")).isVisible();
         assertEquals("/friends", page.locator("#friends-link").getAttribute("href"));
+        assertThat(page.locator("#deeds-link")).isVisible();
+        assertEquals("/deeds", page.locator("#deeds-link").getAttribute("href"));
         page.evaluate("() => { window.__notReloaded = true; }");
         page.locator("#friends-link").click();
         page.waitForURL(url("/friends"));
@@ -93,5 +99,6 @@ class RoutingTest extends UiTest {
         page.navigate(url("/"));
         assertOnlyState("#signed-out");
         assertThat(page.locator("#friends-link")).isHidden();
+        assertThat(page.locator("#deeds-link")).isHidden();
     }
 }

@@ -327,3 +327,133 @@ button:focus-visible {
   border-radius: 14px;
   background-color: rgba(0, 0, 0, 0.45);
 }
+
+/* The deeds view: the form, the points guide and the lists. */
+#record-deed label,
+#record-deed legend {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+#record-deed input[type=text],
+#record-deed input[type=number],
+#record-deed input[type=date],
+#record-deed select,
+.points-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background-color: rgba(0, 0, 0, 0.35);
+  color: #f5f3fa;
+  font: inherit;
+}
+
+#record-deed fieldset.who {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+#record-deed fieldset.who label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-right: 16px;
+  font-weight: 400;
+}
+
+.points-guide {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--brand-accent);
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.3);
+  font-size: 0.9rem;
+}
+
+.points-guide .guide-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.points-guide ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-points {
+  display: inline-block;
+  min-width: 2.5em;
+  font-weight: 700;
+}
+
+.deed-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.deed-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.deed-who {
+  font-weight: 700;
+}
+
+.deed-meta {
+  color: #cfc6df;
+  font-size: 0.9rem;
+}
+
+.deed-actions,
+.deed-invite,
+.points-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.deed-list button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background-color: var(--brand-secondary);
+  color: var(--brand-secondary-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.deed-list button.secondary {
+  border-color: rgba(255, 255, 255, 0.5);
+  background-color: transparent;
+  color: #f5f3fa;
+}
+
+.points-editor .points-input {
+  width: 7em;
+}
+
+.points-editor .points-guide {
+  flex-basis: 100%;
+}
+
+/* A friend's balance in the friends view. */
+.balance {
+  flex-basis: 100%;
+  order: 2;
+  color: #cfc6df;
+  font-size: 0.9rem;
+}

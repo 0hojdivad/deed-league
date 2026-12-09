@@ -22,12 +22,12 @@ current state. "Controls" are **Sign in with Facebook**, **Sign out** and **Try 
 
 ## Views and routing
 
-- [x] **WEB-ROUTE-001**: When a browser requests `/friends` or `/join/<anything>`, the application shall respond `200` with the filled page and `Cache-Control: no-cache`.
-- [x] **WEB-ROUTE-002**: The page shall show the home view at `/`, the friends view at `/friends`, and the invitation view at `/join/<token>`.
+- [x] **WEB-ROUTE-001**: When a browser requests `/friends`, `/deeds` or `/join/<anything>`, the application shall respond `200` with the filled page and `Cache-Control: no-cache`.
+- [x] **WEB-ROUTE-002**: The page shall show the home view at `/`, the friends view at `/friends`, the deeds view at `/deeds`, and the invitation view at `/join/<token>`.
 - [x] **WEB-ROUTE-003**: When a link to another view inside the app is followed, the page shall show that view and change the address without reloading the page.
 - [x] **WEB-ROUTE-004**: When the browser's Back or Forward button moves to another address of the app, the page shall show that address's view.
 - [x] **WEB-NAV-001**: The page shall make the app name in the header a link to `/`.
-- [x] **WEB-NAV-002**: While the person is signed in, the home view shall show a **Friends** link to `/friends`.
+- [x] **WEB-NAV-002**: While the person is signed in, the home view shall show a **Deeds** link to `/deeds` and a **Friends** link to `/friends`.
 
 ## Branding
 

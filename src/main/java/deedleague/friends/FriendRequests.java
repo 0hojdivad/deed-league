@@ -45,6 +45,10 @@ public class FriendRequests {
             return new Sent(null, user(target));
         }
         if (!suggestions.isSuggested(me, target)) {
+            // Their request may have arrived since the first look: it is why they are no longer suggested.
+            if (acceptIncoming(me, target)) {
+                return new Sent(null, user(target));
+            }
             throw new FriendsProblem(HttpStatus.NOT_FOUND, "not_suggested");
         }
         List<Long> inserted = jdbc.queryForList("""

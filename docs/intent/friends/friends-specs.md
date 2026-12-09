@@ -14,6 +14,7 @@ except `GET /api/invitations/{token}`; errors use the platform's `{"error": "<co
 - [x] **FRND-SHIP-002**: When a person requests `GET /api/friends`, the application shall respond `200` with their friends as users, ordered by display name.
 - [x] **FRND-SHIP-003**: When a person requests `DELETE /api/friends/{userId}` for a friend, the application shall end the friendship and respond `204`.
 - [x] **FRND-SHIP-004**: If a person requests `DELETE /api/friends/{userId}` for someone who is not their friend, then the application shall respond `404` with error `not_friends`.
+- [x] **FRND-SHIP-006**: When a friendship ends, the application shall tell the deeds component which two people stopped being friends, in the same transaction.
 - [x] **FRND-SHIP-005**: When a friendship has ended, the application shall allow the two people to become friends again by any of the usual ways.
 
 ## Personal links
@@ -30,6 +31,8 @@ except `GET /api/invitations/{token}`; errors use the platform's `{"error": "<co
 - [x] **FRND-DINV-001**: When the deeds component asks for an invitation for a deed, the application shall make a deed invitation carrying that deed, with the deed's creator as inviter, working until 30 days after it is made and not from that moment on.
 - [x] **FRND-DINV-002**: When a deed invitation has been accepted, the application shall stop it working; if several people accept the same deed invitation at the same moment, exactly one acceptance shall succeed and the others shall get `410` with error `invitation_gone`.
 - [x] **FRND-DINV-003**: When the deed a deed invitation carries is withdrawn, the application shall cancel the invitation.
+- [x] **FRND-DINV-005**: When the deeds component asks for the link of a deed's working deed invitation, the application shall give the invitation's link, and nothing when the deed has no working invitation.
+- [x] **FRND-DINV-006**: When a deed invitation expires unanswered, the application shall tell the deeds component, within one minute, which deed's invitation expired.
 - [x] **FRND-DINV-004**: When a deed invitation is accepted, the application shall hand its deed to the deeds component with the accepting person as the deed's other person.
 
 ## Opening and accepting invitations
@@ -61,7 +64,7 @@ except `GET /api/invitations/{token}`; errors use the platform's `{"error": "<co
 
 ## Invitation messages
 
-- [x] **FRND-MSG-001**: The application shall word a personal link's preview title "*Name* wants to keep score of good deeds with you" and its message "Join *Name* on *App*, where the favours friends do for each other earn points. A coffee is 1 point; a kidney is 100.", where *Name* is the inviter's display name and *App* the brand name.
+- [x] **FRND-MSG-001**: The application shall word a personal link's preview title "*Name* wants to keep score of good deeds with you" and its message "Join *Name* on *App*, where the favours friends do for each other earn points.", where *Name* is the inviter's display name and *App* the brand name.
 - [x] **FRND-MSG-002**: The application shall word a deed invitation from the deed's doer with the preview title "*Name* did you a good deed worth *N* points" and the message "*Name* has logged a good deed for you on *App*. Join to confirm it, or haggle over the points, and start keeping score.", where *N* is the deed's points.
 - [x] **FRND-MSG-003**: The application shall word a deed invitation from the deed's recipient with the preview title "*Name* wants to thank you with *N* points" and the message "*Name* has given you *N* points on *App* for a good deed you did. Join to claim them and start keeping score."
 - [x] **FRND-MSG-004**: When the application serves `/join/<token>` for a working invitation, it shall include in the HTML Open Graph `og:title` and `og:description` set to the invitation's preview title and message, and `og:image` set to the brand logo as an absolute URL.

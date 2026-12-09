@@ -2,10 +2,8 @@ package deedleague.friends;
 
 import deedleague.support.AppTest;
 import deedleague.support.Browser;
-import deedleague.support.FakeDeeds;
 import deedleague.support.Json;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,25 +26,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Contract: {@code GET /api/invitations/{token}} answers
  * {@code {"inviter": user, "kind": "personal"|"deed", "deed": {"inviterDidIt", "points", "description"}}},
  * where {@code deed} is present only for deed invitations and {@code description} only when signed
- * in as someone other than the inviter. Deed invitations come from {@link DeedInvitations}; their
+ * in as someone other than the inviter. Deed invitations are made by recording a deed with an
+ * invitee through the deeds API; their
  * expiry is the {@code expires_at} column of {@code invitations}.
  */
 class InvitationApiTest extends AppTest {
-
-    @Autowired
-    DeedInvitations deedInvitations;
 
     private static Browser.Response accept(Member m, String token) {
         return m.http().sendWithCsrf("POST", "/api/invitations/" + token + "/accept", null);
     }
 
-    private String deedInvitation(Member inviter, boolean inviterDidIt, int points, String description) {
-        long deed = deeds.deed(inviterDidIt, points, description);
-        return deedInvitation(inviter, deed);
+    private String deedToken(Member inviter, boolean inviterDidIt, int points, String description) {
+        return deedInvitation(inviter, inviterDidIt, points, description).token();
     }
 
-    private String deedInvitation(Member inviter, long deed) {
-        return deedInvitations.invite(deed, inviter.id());
+    /** Whether the deed is in the member's list of deeds waiting on them. */
+    private static boolean waitingOn(Member m, long deedId) {
+        return Json.array(Json.object(m.http().get("/api/deeds").body()).get("waitingOnMe")).stream()
+                .anyMatch(d -> Json.id(d.get("id")) == deedId);
     }
 
     private static String error(Browser.Response r) {
@@ -80,7 +77,7 @@ class InvitationApiTest extends AppTest {
         assertEquals("Describer", Json.object(inv.get("inviter")).get("displayName"));
         assertFalse(inv.containsKey("deed"));
 
-        Map<String, Object> deedInv = Json.object(browser().get("/api/invitations/" + deedInvitation(host, false, 30, "Fixed the bike")).body());
+        Map<String, Object> deedInv = Json.object(browser().get("/api/invitations/" + deedToken(host, false, 30, "Fixed the bike")).body());
         assertEquals("deed", deedInv.get("kind"));
         Map<String, Object> deed = Json.object(deedInv.get("deed"));
         assertEquals(30, ((Number) deed.get("points")).intValue());
@@ -91,7 +88,7 @@ class InvitationApiTest extends AppTest {
     @Test
     void descriptionOnlyForSignedInInvitees() {
         Member host = member("Secretive");
-        String token = deedInvitation(host, true, 12, "Walked the dog");
+        String token = deedToken(host, true, 12, "Walked the dog");
         Map<String, Object> anonymous = Json.object(Json.object(browser().get("/api/invitations/" + token).body()).get("deed"));
         assertFalse(anonymous.containsKey("description"), "description shown to a visitor who is not signed in");
         assertFalse(browser().get("/join/" + token).body().contains("Walked the dog"), "description in the served HTML");
@@ -132,7 +129,7 @@ class InvitationApiTest extends AppTest {
         Browser.Response r = accept(host, token(inviteLink(host)));
         assertEquals(409, r.status());
         assertEquals("own_invitation", error(r));
-        Browser.Response deed = accept(host, deedInvitation(host, true, 5, "Own deed"));
+        Browser.Response deed = accept(host, deedToken(host, true, 5, "Own deed"));
         assertEquals(409, deed.status());
         assertEquals("own_invitation", error(deed));
         assertEquals(List.of(), friendIds(host));
@@ -154,15 +151,15 @@ class InvitationApiTest extends AppTest {
     void deedInvitationHandsTheDeedOverForNewAndExistingFriends() {
         Member host = member("Deed Host");
         Member stranger = member("New Pal");
-        long deed1 = deeds.deed(true, 20, "Painted the fence");
-        assertEquals(200, accept(stranger, deedInvitation(host, deed1)).status());
-        assertTrue(deeds.handOvers().contains(new FakeDeeds.HandOver(deed1, stranger.id())));
+        InvitedDeed deed1 = deedInvitation(host, true, 20, "Painted the fence");
+        assertEquals(200, accept(stranger, deed1.token()).status());
+        assertTrue(waitingOn(stranger, deed1.deedId()), "the deed was not handed over");
         assertEquals(List.of(host.id()), friendIds(stranger));
 
-        long deed2 = deeds.deed(false, 7, "Lent a ladder");
-        Browser.Response again = accept(stranger, deedInvitation(host, deed2));
+        InvitedDeed deed2 = deedInvitation(host, false, 7, "Lent a ladder");
+        Browser.Response again = accept(stranger, deed2.token());
         assertEquals(200, again.status(), again.body());
-        assertTrue(deeds.handOvers().contains(new FakeDeeds.HandOver(deed2, stranger.id())));
+        assertTrue(waitingOn(stranger, deed2.deedId()), "the deed was not handed over to an existing friend");
     }
 
     // @spec FRND-INV-010
@@ -198,7 +195,7 @@ class InvitationApiTest extends AppTest {
     @Test
     void deedInvitationWorksForThirtyDays() {
         Member host = member("Expiring Host");
-        String token = deedInvitation(host, true, 3, "Watered plants");
+        String token = deedToken(host, true, 3, "Watered plants");
         Boolean thirtyDays = jdbc.queryForObject("SELECT expires_at - created_at = interval '30 days' FROM invitations "
                 + "WHERE kind = 'deed' AND inviter_id = ?", Boolean.class, host.id());
         assertEquals(true, thirtyDays, "a deed invitation does not expire 30 days after it was made");
@@ -214,11 +211,11 @@ class InvitationApiTest extends AppTest {
     @Test
     void deedInvitationWorksOnceEvenUnderARace() throws Exception {
         Member host = member("Race Host");
-        String used = deedInvitation(host, true, 9, "Once only");
+        String used = deedToken(host, true, 9, "Once only");
         assertEquals(200, accept(member("First Comer"), used).status());
         assertEquals(410, accept(member("Second Comer"), used).status());
 
-        String raced = deedInvitation(host, true, 9, "Raced");
+        String raced = deedToken(host, true, 9, "Raced");
         List<Member> racers = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             racers.add(member("Racer " + i));
@@ -249,9 +246,9 @@ class InvitationApiTest extends AppTest {
     @Test
     void withdrawingTheDeedCancelsItsInvitation() {
         Member host = member("Withdrawer");
-        long deed = deeds.deed(true, 4, "Withdrawn deed");
-        String token = deedInvitation(host, deed);
-        deedInvitations.cancel(deed);
+        InvitedDeed deed = deedInvitation(host, true, 4, "Withdrawn deed");
+        String token = deed.token();
+        assertEquals(200, host.http().sendWithCsrf("POST", "/api/deeds/" + deed.deedId() + "/withdraw", null).status());
         assertEquals(410, browser().get("/api/invitations/" + token).status());
         assertEquals(410, accept(member("Too Slow"), token).status());
     }
@@ -268,8 +265,7 @@ class InvitationApiTest extends AppTest {
         Member host = member("Dave Preview");
         String html = browser().get("/join/" + token(inviteLink(host))).body();
         assertEquals("Dave Preview wants to keep score of good deeds with you", og(html, "title"));
-        assertEquals("Join Dave Preview on DeedLeague, where the favours friends do for each other earn points. "
-                + "A coffee is 1 point; a kidney is 100.", og(html, "description"));
+        assertEquals("Join Dave Preview on DeedLeague, where the favours friends do for each other earn points.", og(html, "description"));
         assertEquals("http://localhost:" + port() + "/brand/logo.svg", og(html, "image"));
     }
 
@@ -277,7 +273,7 @@ class InvitationApiTest extends AppTest {
     @Test
     void doerDeedInvitationPreview() {
         Member host = member("Dave Doer");
-        String html = browser().get("/join/" + deedInvitation(host, true, 30, "Drove to the airport")).body();
+        String html = browser().get("/join/" + deedToken(host, true, 30, "Drove to the airport")).body();
         assertEquals("Dave Doer did you a good deed worth 30 points", og(html, "title"));
         assertEquals("Dave Doer has logged a good deed for you on DeedLeague. Join to confirm it, or haggle over the points, "
                 + "and start keeping score.", og(html, "description"));
@@ -287,7 +283,7 @@ class InvitationApiTest extends AppTest {
     @Test
     void recipientDeedInvitationPreview() {
         Member host = member("Dave Thanker");
-        String html = browser().get("/join/" + deedInvitation(host, false, 30, "Drove me to the airport")).body();
+        String html = browser().get("/join/" + deedToken(host, false, 30, "Drove me to the airport")).body();
         assertEquals("Dave Thanker wants to thank you with 30 points", og(html, "title"));
         assertEquals("Dave Thanker has given you 30 points on DeedLeague for a good deed you did. Join to claim them "
                 + "and start keeping score.", og(html, "description"));
