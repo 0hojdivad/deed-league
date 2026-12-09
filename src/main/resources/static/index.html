@@ -1,9 +1,10 @@
 <!doctype html>
 <!-- The web client's page. Design: docs/intent/web-client/web-client-design.md -->
 <!-- The server fills in the brand placeholders before serving it (BrandedPage). -->
-<!-- Everything the page fetches is its own, apart from the profile picture and an https logo. -->
+<!-- Everything the page fetches is its own, apart from profile pictures and an https logo. -->
 <!-- @spec WEB-PAGE-003, WEB-PAGE-004, WEB-PAGE-005, WEB-A11Y-001, WEB-A11Y-002 -->
 <!-- @spec WEB-BRAND-005, WEB-BRAND-006, WEB-BRAND-007, WEB-BRAND-009, WEB-BRAND-012, WEB-STYLE-004 -->
+<!-- @spec WEB-NAV-001, WEB-NAV-002, FRND-UI-001, FRND-PAGE-001, FRND-PAGE-004 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -19,7 +20,7 @@
 <main>
 <header>
 <img id="logo" src="{{brand.logo}}" alt="">
-<h1>{{brand.name}}</h1>
+<h1><a href="/">{{brand.name}}</a></h1>
 <p id="tagline">{{brand.tagline}}</p>
 </header>
 
@@ -32,11 +33,61 @@
 <img id="picture" alt="" width="64" height="64" hidden>
 <span id="initials" hidden></span>
 <p>Signed in as <span id="display-name"></span></p>
+<p><a id="friends-link" class="link-button" href="/friends">Friends</a></p>
 <p><button id="sign-out" type="button">Sign out</button></p>
 </section>
 
 <section id="signed-out" class="card" hidden>
 <p><a id="sign-in" href="/oauth2/authorization/facebook">Sign in with Facebook</a></p>
+</section>
+
+<section id="friends" class="card" hidden>
+<h2>Friends</h2>
+<ul id="friend-list" class="people"></ul>
+<p id="no-friends" hidden>No friends yet. Share your link to bring some in.</p>
+
+<h3>Friend requests</h3>
+<ul id="incoming" class="people"></ul>
+<ul id="outgoing" class="people"></ul>
+<p id="no-requests" hidden>No requests waiting.</p>
+
+<h3>People you may know</h3>
+<ul id="suggestions" class="people"></ul>
+<p id="no-suggestions" hidden>No suggestions right now.</p>
+<p><a id="find-facebook" class="link-button secondary" href="/friends/facebook">Find my Facebook friends</a></p>
+
+<h3>Your invite link</h3>
+<p id="invite-link" class="link-text"></p>
+<p class="actions">
+<button class="share-link" type="button">Share</button>
+<button class="copy-link" type="button">Copy link</button>
+<button id="reset-link" class="secondary" type="button">Reset link</button>
+</p>
+</section>
+
+<section id="invitation" class="card" hidden>
+<div id="invitation-details" hidden>
+<img id="inviter-picture" alt="" width="64" height="64" hidden>
+<p id="inviter-name"></p>
+<h2 id="invitation-title"></h2>
+<p id="invitation-message"></p>
+<p id="deed-description" hidden></p>
+</div>
+<p><a id="invitation-sign-in" class="link-button" href="/oauth2/authorization/facebook" hidden>Sign in with Facebook to accept</a></p>
+<p id="invitation-actions" class="actions" hidden>
+<button id="accept" type="button">Accept</button>
+<button id="no-thanks" class="secondary" type="button">No thanks</button>
+</p>
+<p id="invitation-done" hidden></p>
+<div id="invitation-own" hidden>
+<p>This is your own invitation link. Share it with friends to keep score together.</p>
+<p class="actions">
+<button class="share-link" type="button">Share</button>
+<button class="copy-link" type="button">Copy link</button>
+</p>
+</div>
+<p id="invitation-friends" hidden></p>
+<p id="invitation-gone" hidden>This link no longer works. Ask the person who sent it for a new one.</p>
 </section>
 
 <div aria-live="polite">

@@ -34,7 +34,20 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
  *   <li>{@code #message}: the live region holding the outcome and error messages;</li>
  *   <li>{@code main}: the content column; inside it, a {@code header} holding the logo
  *       {@code #logo} (an img), the only {@code h1} (the app name) and {@code #tagline};</li>
- *   <li>{@code .card}: each state container is a card, and so is {@code #needs-javascript}.</li>
+ *   <li>{@code .card}: each state container is a card, and so is {@code #needs-javascript};</li>
+ *   <li>the header's {@code h1} holds a link to {@code /}; the signed-in home view has
+ *       {@code #friends-link};</li>
+ *   <li>invitation view {@code #invitation}: {@code #inviter-name}, {@code #invitation-title},
+ *       {@code #invitation-message}, {@code #deed-description}, {@code #invitation-sign-in} (a),
+ *       {@code #accept}, {@code #no-thanks}, {@code #invitation-done}, {@code #invitation-own},
+ *       {@code #invitation-friends}, {@code #invitation-gone};</li>
+ *   <li>friends view {@code #friends}: lists {@code #friend-list}, {@code #incoming},
+ *       {@code #outgoing}, {@code #suggestions} of {@code li} items with {@code data-user-id} (or
+ *       {@code data-request-id} for requests) and buttons {@code .remove}, {@code .accept},
+ *       {@code .decline}, {@code .cancel}, {@code .add}, {@code .dismiss}; {@code #invite-link}
+ *       (the link as text), {@code #reset-link}, {@code #find-facebook} (a);</li>
+ *   <li>{@code .share-link} and {@code .copy-link}: share and copy buttons, in the friends view and
+ *       on one's own invitation.</li>
  * </ul>
  * Profile pictures in these tests live on {@code https://pictures.test/}, which tests route.
  */

@@ -87,6 +87,23 @@ h1 {
   font-size: 2.25rem;
 }
 
+/* The app name links home. */
+/* @spec WEB-NAV-001 */
+h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h2 {
+  font-size: 1.6rem;
+  margin-bottom: 12px;
+}
+
+h3 {
+  font-size: 1.15rem;
+  margin: 20px 0 8px;
+}
+
 #tagline {
   flex-basis: 100%;
   margin: 0;
@@ -127,11 +144,14 @@ h1 {
   margin-bottom: 0;
 }
 
-/* Sign in, Sign out and Try again: large, full width, in the secondary colour. */
+/* Sign in, Sign out, Try again and the other main actions: large, full width, in the secondary colour. */
 /* @spec WEB-STYLE-009 */
 #sign-in,
 #sign-out,
-#try-again {
+#try-again,
+.link-button,
+#accept,
+.actions button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -149,8 +169,105 @@ h1 {
   cursor: pointer;
 }
 
+/* Lesser actions: outlined rather than filled. */
+.link-button.secondary,
+.actions button.secondary,
+.people button.secondary {
+  border-color: rgba(255, 255, 255, 0.5);
+  background-color: transparent;
+  color: #f5f3fa;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* People in the friends view: name, a detail, and small buttons. */
+.people {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.person-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.person-detail {
+  flex-basis: 100%;
+  order: 2;
+  color: #cfc6df;
+  font-size: 0.9rem;
+}
+
+.person-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.people button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background-color: var(--brand-secondary);
+  color: var(--brand-secondary-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-text {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: rgba(0, 0, 0, 0.35);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.9rem;
+}
+
+/* The invitation view. */
+#inviter-picture {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 8px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+#inviter-name {
+  text-align: center;
+  font-weight: 700;
+}
+
+#deed-description {
+  padding: 12px;
+  border-left: 4px solid var(--brand-accent);
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.3);
+}
+
+[hidden] {
+  display: none !important;
+}
+
 #sign-out:disabled,
-#try-again:disabled {
+#try-again:disabled,
+.people button:disabled,
+.actions button:disabled {
   opacity: 0.6;
   cursor: progress;
 }

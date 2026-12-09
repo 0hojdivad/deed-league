@@ -77,6 +77,17 @@ The sign-in link and the buttons are real `<a>` and `<button>` elements, the pic
 display name as its alternative text, and the outcome and error messages are in a polite live
 region so screen readers announce them.
 
+## Views and routing
+
+The page shows one **view** at a time, chosen by its path: **home** at `/` (the sign-in states
+above), and the views other components own, such as **friends** at `/friends` and **invitation** at
+`/join/<token>` (see the friends design). The server answers each view's path with the same page;
+other paths outside `/api` are not pages and get the platform's not-found answer.
+
+Moving between views uses the History API: following a link inside the app changes the view and the
+address without reloading the page, and the browser's Back and Forward buttons move between views.
+The app name in the header links home. While signed in, the home view has a **Friends** link.
+
 ## Branding
 
 Six settings, each an environment variable with a default. As everywhere in the app, an empty
@@ -172,6 +183,7 @@ tests. No browser is downloaded by the build.
 | Text on brand colours | Black or white, picked for contrast at start-up | Always white; a configured ink colour per brand colour | Any configured colour stays readable, without more settings. |
 | Logo source | A path on this site or an `https` address | Site paths only | An operator can use their own logo without rebuilding the jar; a site path keeps the "nothing from other sites" property when that matters. |
 | Display font | Anton, self-hosted | Pricedown | Anton is free under the SIL Open Font License; Pricedown needs a paid webfont licence. Self-hosting means no third party sees visitors' addresses. |
+| Which paths serve the page | Each view's own paths | Every path outside `/api` | Unknown paths keep a real not-found answer instead of a blank view, and each view states its paths. |
 | Colour scheme | Always dark | A light theme following the system setting | The frosted-glass style is designed dark; one scheme is one thing to keep readable. |
 | Frosted glass where unsupported | A more opaque card | No fallback | Without the blur, a translucent card over a bright gradient can make text hard to read. |
 
@@ -179,15 +191,11 @@ tests. No browser is downloaded by the build.
 
 ### Deferred
 
-1. **Navigation and layout for more pages.** A header or tab bar, designed when a second page
-   exists.
-2. **Routing.** Decided: the History API, with clean paths such as `/friends`. When a second page
-   exists, every page path outside `/api` serves `index.html`, which changes the platform's handling
-   of unknown pages.
-3. **Security headers.** A Content-Security-Policy and related headers. The page's resources are now
+1. **Navigation for more views.** A tab bar or menu, when there are more views than home and friends.
+2. **Security headers.** A Content-Security-Policy and related headers. The page's resources are now
    known (its own files, Facebook's picture host, and a configured `https` logo host); the policy is
    to be set as its own change.
-4. **Touch icon.** iOS uses a PNG `apple-touch-icon` for home-screen icons rather than the SVG
+3. **Touch icon.** iOS uses a PNG `apple-touch-icon` for home-screen icons rather than the SVG
    icon; a PNG would need generating from the configured logo.
 
 ## References

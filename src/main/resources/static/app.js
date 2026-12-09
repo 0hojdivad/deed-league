@@ -1,20 +1,28 @@
-// The web client's script. Design: docs/intent/web-client/web-client-design.md
+// The web client's script. Designs: docs/intent/web-client/web-client-design.md and
+// docs/intent/friends/friends-design.md (the friends and invitation views).
 //
-// The page asks the server who is signed in (GET /api/me) and shows exactly one of four states:
-// checking, signed in, signed out or unavailable. It never guesses from local storage.
+// The page asks the server who is signed in (GET /api/me) and shows the view for its path: home at
+// "/", friends at "/friends", and the invitation at "/join/<token>". It never guesses from local
+// storage. Links between views change the address with the History API, without reloading.
 
-const STATES = ['checking', 'signed-in', 'signed-out', 'unavailable'];
+const CONTAINERS = ['checking', 'signed-in', 'signed-out', 'unavailable', 'friends', 'invitation'];
 const ME_TIMEOUT_MS = 10_000;
 const SIGN_IN_FAILED = "Sign-in with Facebook didn't complete. Please try again.";
 const SIGN_OUT_FAILED = "Sign-out didn't work. Please try again.";
+const FACEBOOK_FOUND = 'Your Facebook friends on DeedLeague are now in your suggestions.';
+const FACEBOOK_FAILED = "Your Facebook friends couldn't be found. Please try again.";
+const SOMETHING_FAILED = "That didn't work. Please try again.";
 
 const $ = (id) => document.getElementById(id);
 
-/** Shows one state and hides the others. */
-// @spec WEB-STATE-008
-function show(state) {
-  for (const s of STATES) {
-    $(s).hidden = s !== state;
+/** The signed-in person from the last /api/me answer, or null. */
+let me = null;
+
+/** Shows one container (a state or a view) and hides the others. */
+// @spec WEB-STATE-008, WEB-ROUTE-002
+function show(container) {
+  for (const c of CONTAINERS) {
+    $(c).hidden = c !== container;
   }
 }
 
@@ -22,6 +30,24 @@ function show(state) {
 // @spec WEB-A11Y-002
 function say(text) {
   $('message').textContent = text;
+}
+
+/** The view for the current path. */
+// @spec WEB-ROUTE-002
+function currentView() {
+  const path = location.pathname;
+  if (path === '/friends') {
+    return 'friends';
+  }
+  if (path.startsWith('/join/')) {
+    return 'invitation';
+  }
+  return 'home';
+}
+
+/** Whether a same-site path is one of the page's views (and so needs no reload). */
+function isView(path) {
+  return path === '/' || path === '/friends' || path.startsWith('/join/');
 }
 
 /**
@@ -46,11 +72,11 @@ async function askMe() {
     if (response.status !== 200) {
       return { state: 'unavailable' };
     }
-    const me = await response.json();
-    if (me === null || typeof me !== 'object' || Array.isArray(me) || typeof me.displayName !== 'string') {
+    const body = await response.json();
+    if (body === null || typeof body !== 'object' || Array.isArray(body) || typeof body.displayName !== 'string') {
       return { state: 'unavailable' };
     }
-    return { state: 'signed-in', me };
+    return { state: 'signed-in', me: body };
   } catch {
     return { state: 'unavailable' };
   } finally {
@@ -58,32 +84,44 @@ async function askMe() {
   }
 }
 
-/** Shows the state an askMe() answer stands for. */
-// @spec WEB-STATE-003, WEB-STATE-004, WEB-STATE-005
+/** Shows what an askMe() answer means for the current view. */
+// @spec WEB-STATE-003, WEB-STATE-004, WEB-STATE-005, WEB-ROUTE-002, FRND-UI-006
 function render(answer) {
-  if (answer.state === 'signed-in') {
+  me = answer.state === 'signed-in' ? answer.me : null;
+  const view = currentView();
+  if (answer.state === 'unavailable') {
+    show('unavailable');
+  } else if (view === 'invitation') {
+    show('invitation');
+    showInvitation();
+  } else if (answer.state === 'signed-out') {
+    show('signed-out');
+  } else if (view === 'friends') {
+    show('friends');
+    showFriends();
+  } else {
     showPerson(answer.me);
+    show('signed-in');
   }
-  show(answer.state);
 }
 
 /** Fills in the signed-in person: name as text, picture or initials. */
 // @spec WEB-USER-001, WEB-USER-002, WEB-USER-003
-function showPerson(me) {
-  $('display-name').textContent = me.displayName;
+function showPerson(person) {
+  $('display-name').textContent = person.displayName;
   const picture = $('picture');
   const initials = $('initials');
-  initials.textContent = initialsOf(me.displayName);
-  picture.alt = me.displayName;
+  initials.textContent = initialsOf(person.displayName);
+  picture.alt = person.displayName;
   const showInitials = () => {
     picture.hidden = true;
     initials.hidden = false;
   };
-  if (typeof me.pictureUrl === 'string' && me.pictureUrl !== '') {
+  if (typeof person.pictureUrl === 'string' && person.pictureUrl !== '') {
     picture.onerror = showInitials;
     picture.hidden = false;
     initials.hidden = true;
-    picture.src = me.pictureUrl;
+    picture.src = person.pictureUrl;
   } else {
     picture.onerror = null;
     picture.removeAttribute('src');
@@ -117,12 +155,34 @@ function cookie(name) {
   return null;
 }
 
-function postSignOut() {
-  return fetch('/api/sign-out', {
-    method: 'POST',
+/** Calls the API, sending the CSRF token for anything that changes state. Null if the request failed. */
+function api(method, path, body) {
+  const headers = { Accept: 'application/json' };
+  if (method !== 'GET') {
+    headers['X-XSRF-TOKEN'] = cookie('XSRF-TOKEN') ?? '';
+  }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  return fetch(path, {
+    method,
     credentials: 'same-origin',
-    headers: { 'X-XSRF-TOKEN': cookie('XSRF-TOKEN') ?? '' },
+    cache: 'no-store',
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => null);
+}
+
+async function json(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function postSignOut() {
+  return api('POST', '/api/sign-out');
 }
 
 /**
@@ -145,6 +205,7 @@ async function signOut() {
       response = fresh.state === 'signed-in' ? await postSignOut() : null;
     }
     if (response !== null && response.status === 204) {
+      me = null;
       show('signed-out');
     } else {
       say(SIGN_OUT_FAILED);
@@ -166,13 +227,286 @@ async function tryAgain() {
   }
 }
 
-/** Shows the sign-in failure message, then takes signin=failed out of the address bar. */
-// @spec WEB-OUTCOME-001, WEB-OUTCOME-002
-function showSignInOutcome() {
-  if (new URLSearchParams(location.search).get('signin') === 'failed') {
-    say(SIGN_IN_FAILED);
+/**
+ * Shows the message an outcome in the query string carries (a failed sign-in; the Facebook friends
+ * outcome), then takes the query string out of the address bar.
+ */
+// @spec WEB-OUTCOME-001, WEB-OUTCOME-002, FRND-PAGE-010, FRND-UI-002
+function showOutcome() {
+  const query = new URLSearchParams(location.search);
+  let message = null;
+  if (query.get('signin') === 'failed') {
+    message = SIGN_IN_FAILED;
+  } else if (location.pathname === '/friends' && query.get('facebook') === 'found') {
+    message = FACEBOOK_FOUND;
+  } else if (location.pathname === '/friends' && query.get('facebook') === 'failed') {
+    message = FACEBOOK_FAILED;
+  }
+  if (message !== null) {
+    say(message);
     history.replaceState(history.state, '', location.pathname + location.hash);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sharing links
+
+/** Shares a link with the phone's share sheet where there is one. */
+// @spec FRND-MSG-007
+function setUpSharing(container, getLink) {
+  const share = container.querySelector('.share-link');
+  const copy = container.querySelector('.copy-link');
+  share.hidden = typeof navigator.share !== 'function';
+  share.onclick = async () => {
+    const link = getLink();
+    if (link) {
+      try {
+        await navigator.share({ title: link.title, text: link.message, url: link.url });
+      } catch {
+        // The person closed the share sheet.
+      }
+    }
+  };
+  copy.onclick = async () => {
+    const link = getLink();
+    if (link) {
+      try {
+        await navigator.clipboard.writeText(link.url);
+        say('Link copied.');
+      } catch {
+        say(SOMETHING_FAILED);
+      }
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The friends view
+
+let personalLink = null;
+
+function element(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) {
+    e.className = className;
+  }
+  if (text !== undefined) {
+    e.textContent = text;
+  }
+  return e;
+}
+
+/** A list item for a person: their name as text, then the given buttons. */
+// @spec FRND-UI-005
+function personItem(user, attribute, id, buttons, detail) {
+  const li = element('li');
+  li.setAttribute(attribute, String(id));
+  const name = element('span', 'person-name', user.displayName);
+  li.append(name);
+  if (detail) {
+    li.append(element('span', 'person-detail', detail));
+  }
+  const actions = element('span', 'person-actions');
+  for (const [className, label, action] of buttons) {
+    const b = element('button', className, label);
+    b.type = 'button';
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        await action();
+      } finally {
+        b.disabled = false;
+      }
+    };
+    actions.append(b);
+  }
+  li.append(actions);
+  return li;
+}
+
+/** Runs a friends API call, then redraws the view; a failure says so. */
+async function act(method, path, body) {
+  const response = await api(method, path, body);
+  if (response === null || response.status >= 400) {
+    say(SOMETHING_FAILED);
+  }
+  await showFriends();
+}
+
+/** Fills the friends view from the API. */
+// @spec FRND-UI-001, FRND-UI-003, FRND-UI-004
+async function showFriends() {
+  const [friendsR, requestsR, suggestionsR, linkR] = await Promise.all([
+    api('GET', '/api/friends'), api('GET', '/api/friend-requests'),
+    api('GET', '/api/suggestions'), api('GET', '/api/invite-link')]);
+  if ([friendsR, requestsR, suggestionsR, linkR].some((r) => r === null || r.status !== 200)) {
+    render(await askMe());
+    return;
+  }
+  const friends = await json(friendsR);
+  const requests = await json(requestsR);
+  const suggestions = await json(suggestionsR);
+  personalLink = await json(linkR);
+
+  $('friend-list').replaceChildren(...friends.map((f) => personItem(f, 'data-user-id', f.id, [
+    ['remove secondary', 'Remove', async () => {
+      if (confirm(`Remove ${f.displayName} from your friends?`)) {
+        await act('DELETE', `/api/friends/${f.id}`);
+      }
+    }],
+  ])));
+  $('no-friends').hidden = friends.length > 0;
+
+  $('incoming').replaceChildren(...requests.incoming.map((r) => personItem(r.user, 'data-request-id', r.id, [
+    ['accept', 'Accept', () => act('POST', `/api/friend-requests/${r.id}/accept`)],
+    ['decline secondary', 'Decline', () => act('POST', `/api/friend-requests/${r.id}/decline`)],
+  ], 'wants to be friends')));
+  $('outgoing').replaceChildren(...requests.outgoing.map((r) => personItem(r.user, 'data-request-id', r.id, [
+    ['cancel secondary', 'Cancel', () => act('DELETE', `/api/friend-requests/${r.id}`)],
+  ], 'request sent')));
+  $('no-requests').hidden = requests.incoming.length + requests.outgoing.length > 0;
+
+  $('suggestions').replaceChildren(...suggestions.map((s) => personItem(s, 'data-user-id', s.id, [
+    ['add', 'Add', () => act('POST', '/api/friend-requests', { userId: s.id })],
+    ['dismiss secondary', 'Dismiss', () => act('POST', `/api/suggestions/${s.id}/dismiss`)],
+  ], s.source === 'facebook' ? 'Facebook friend'
+    : `${s.sharedFriends} shared friend${s.sharedFriends === 1 ? '' : 's'}`)));
+  $('no-suggestions').hidden = suggestions.length > 0;
+
+  $('invite-link').textContent = personalLink.url;
+}
+
+async function resetLink() {
+  if (confirm('Make a new link? Your current link will stop working.')) {
+    await act('POST', '/api/invite-link/reset');
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The invitation view
+
+let invitation = null;
+
+const INVITATION_PARTS = ['invitation-details', 'invitation-sign-in', 'invitation-actions', 'invitation-done',
+  'invitation-own', 'invitation-friends', 'invitation-gone', 'deed-description', 'inviter-picture'];
+
+/** The token in the address, as typed (the browser keeps the path URL-encoded). */
+function invitationToken() {
+  const raw = location.pathname.slice('/join/'.length);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** Shows only the given parts of the invitation view. */
+function showParts(...parts) {
+  for (const p of INVITATION_PARTS) {
+    $(p).hidden = !parts.includes(p);
+  }
+}
+
+/** Fills the invitation view for the visitor: signed out, the inviter, already a friend, or invited. */
+// @spec FRND-PAGE-001, FRND-PAGE-004, FRND-PAGE-007, FRND-PAGE-008, FRND-PAGE-009
+async function showInvitation() {
+  showParts();
+  const response = await api('GET', `/api/invitations/${encodeURIComponent(invitationToken())}`);
+  if (response === null || (response.status !== 200 && response.status !== 410)) {
+    show('unavailable');
+    return;
+  }
+  invitation = response.status === 200 ? await json(response) : null;
+  if (invitation === null) {
+    showParts('invitation-gone');
+    return;
+  }
+  const inviter = invitation.inviter;
+  $('inviter-name').textContent = inviter.displayName;
+  $('invitation-title').textContent = invitation.title;
+  $('invitation-message').textContent = invitation.message;
+  const picture = $('inviter-picture');
+  const parts = ['invitation-details'];
+  if (typeof inviter.pictureUrl === 'string' && inviter.pictureUrl !== '') {
+    picture.alt = inviter.displayName;
+    picture.onerror = () => {
+      picture.hidden = true;
+    };
+    picture.src = inviter.pictureUrl;
+    parts.push('inviter-picture');
+  }
+  const description = invitation.deed && invitation.deed.description;
+  if (typeof description === 'string') {
+    $('deed-description').textContent = description;
+    parts.push('deed-description');
+  }
+
+  if (me === null) {
+    $('invitation-sign-in').href = '/oauth2/authorization/facebook?return=' + encodeURIComponent(location.pathname);
+    showParts(...parts, 'invitation-sign-in');
+  } else if (me.id === inviter.id) {
+    showParts(...parts, 'invitation-own');
+  } else if (invitation.kind === 'personal' && await isFriend(inviter.id)) {
+    $('invitation-friends').textContent = `You and ${inviter.displayName} are already friends.`;
+    showParts('invitation-friends');
+  } else {
+    showParts(...parts, 'invitation-actions');
+  }
+}
+
+async function isFriend(id) {
+  const response = await api('GET', '/api/friends');
+  const friends = response !== null && response.status === 200 ? await json(response) : [];
+  return Array.isArray(friends) && friends.some((f) => f.id === id);
+}
+
+/** Accept: become friends (and receive the deed); the outcome replaces the buttons. */
+// @spec FRND-PAGE-005
+async function acceptInvitation() {
+  const button = $('accept');
+  button.disabled = true;
+  try {
+    const response = await api('POST', `/api/invitations/${encodeURIComponent(invitationToken())}/accept`);
+    const body = response === null ? null : await json(response);
+    if (response !== null && response.status === 200) {
+      $('invitation-done').textContent = `You and ${invitation.inviter.displayName} are now friends.`;
+      showParts('invitation-details', 'invitation-done');
+    } else if (response !== null && response.status === 410) {
+      showParts('invitation-gone');
+    } else if (body && body.error === 'already_friends') {
+      $('invitation-friends').textContent = `You and ${invitation.inviter.displayName} are already friends.`;
+      showParts('invitation-friends');
+    } else {
+      say(SOMETHING_FAILED);
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/** No thanks: leave the invitation as it is and go home. */
+// @spec FRND-PAGE-006
+function declineInvitation() {
+  navigate('/');
+}
+
+/** The link to share from one's own invitation page: this page's address. */
+function ownInvitationLink() {
+  return invitation === null ? null
+    : { url: location.origin + location.pathname, title: invitation.title, message: invitation.message };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Routing
+
+/** Shows the view at {@code path} without reloading, adding it to the browser's history. */
+// @spec WEB-ROUTE-003
+function navigate(path) {
+  if (path !== location.pathname + location.search) {
+    history.pushState(null, '', path);
+  }
+  say('');
+  load();
 }
 
 // @spec WEB-STATE-002
@@ -181,8 +515,35 @@ async function load() {
   render(await askMe());
 }
 
+// Links to the page's own views change the view without reloading.
+// @spec WEB-ROUTE-003
+document.addEventListener('click', (event) => {
+  const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+  if (link === null || event.defaultPrevented || event.button !== 0
+      || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) {
+    return;
+  }
+  const url = new URL(link.href, location.href);
+  if (url.origin === location.origin && isView(url.pathname)) {
+    event.preventDefault();
+    navigate(url.pathname + url.search);
+  }
+});
+
+// Back and Forward show the view for the address they move to.
+// @spec WEB-ROUTE-004
+window.addEventListener('popstate', () => {
+  say('');
+  load();
+});
+
 $('sign-out').addEventListener('click', signOut);
 $('try-again').addEventListener('click', tryAgain);
+$('accept').addEventListener('click', acceptInvitation);
+$('no-thanks').addEventListener('click', declineInvitation);
+$('reset-link').addEventListener('click', resetLink);
+setUpSharing($('friends'), () => personalLink);
+setUpSharing($('invitation-own'), ownInvitationLink);
 
 // Shown again from the back/forward cache: the session may have changed, so ask again.
 // @spec WEB-STATE-009
@@ -214,5 +575,5 @@ hideBrokenLogo();
 // @spec WEB-PAGE-005
 $('needs-javascript').remove();
 
-showSignInOutcome();
+showOutcome();
 load();

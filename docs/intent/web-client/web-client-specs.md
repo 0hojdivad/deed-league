@@ -20,6 +20,15 @@ current state. "Controls" are **Sign in with Facebook**, **Sign out** and **Try 
 - [x] **WEB-PAGE-006**: The application shall serve the Anton font file under `/fonts/` with a `Cache-Control` header whose `max-age` is `31536000`.
 - [x] **WEB-PAGE-007**: The application shall serve the text of Anton's SIL Open Font License at `/fonts/OFL.txt`.
 
+## Views and routing
+
+- [x] **WEB-ROUTE-001**: When a browser requests `/friends` or `/join/<anything>`, the application shall respond `200` with the filled page and `Cache-Control: no-cache`.
+- [x] **WEB-ROUTE-002**: The page shall show the home view at `/`, the friends view at `/friends`, and the invitation view at `/join/<token>`.
+- [x] **WEB-ROUTE-003**: When a link to another view inside the app is followed, the page shall show that view and change the address without reloading the page.
+- [x] **WEB-ROUTE-004**: When the browser's Back or Forward button moves to another address of the app, the page shall show that address's view.
+- [x] **WEB-NAV-001**: The page shall make the app name in the header a link to `/`.
+- [x] **WEB-NAV-002**: While the person is signed in, the home view shall show a **Friends** link to `/friends`.
+
 ## Branding
 
 - [x] **WEB-BRAND-001**: When a branding variable is not set, the application shall use its default: `BRAND_NAME` `DeedLeague`; `BRAND_TAGLINE` `Track your good deeds and see who is the best`; `BRAND_COLOUR_PRIMARY` `#9B5DE5`; `BRAND_COLOUR_SECONDARY` `#FF8C42`; `BRAND_COLOUR_ACCENT` `#3A86FF`; `BRAND_LOGO_URL` `/brand/logo.svg`.
