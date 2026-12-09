@@ -53,11 +53,13 @@ public class Deeds implements InvitedDeeds {
     private final JdbcTemplate jdbc;
     private final Friendships friendships;
     private final DeedInvitations invitations;
+    private final Couples couples;
 
-    public Deeds(JdbcTemplate jdbc, Friendships friendships, @Lazy DeedInvitations invitations) {
+    public Deeds(JdbcTemplate jdbc, Friendships friendships, @Lazy DeedInvitations invitations, @Lazy Couples couples) {
         this.jdbc = jdbc;
         this.friendships = friendships;
         this.invitations = invitations;
+        this.couples = couples;
     }
 
     private static Long nullableLong(ResultSet rs, String column) throws SQLException {
@@ -139,11 +141,13 @@ public class Deeds implements InvitedDeeds {
         return view(row, me);
     }
 
-    // @spec DEED-FLOW-001, DEED-FLOW-006, DEED-FLOW-007, DEED-FLOW-008, DEED-FLOW-009
+    /** Confirms, recording whether the two share a spouse group at this moment (a couple's deed). */
+    // @spec DEED-FLOW-001, DEED-FLOW-006, DEED-FLOW-007, DEED-FLOW-008, DEED-FLOW-009, DEED-FLOW-010
     @Transactional
     public Map<String, Object> confirm(long id, long me) {
-        return apply(id, me, "status = 'confirmed', waiting_on = NULL, decided_at = now()",
-                "status = 'pending' AND waiting_on = ?", me);
+        boolean couple = find(id).filter(r -> r.otherId() != null).map(r -> couples.share(r.creatorId(), r.otherId())).orElse(false);
+        return apply(id, me, "status = 'confirmed', waiting_on = NULL, decided_at = now(), couple_deed = ?",
+                "status = 'pending' AND waiting_on = ?", couple, me);
     }
 
     // @spec DEED-FLOW-002, DEED-FLOW-006, DEED-FLOW-007, DEED-FLOW-009

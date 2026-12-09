@@ -5,6 +5,7 @@
 <!-- @spec WEB-PAGE-003, WEB-PAGE-004, WEB-PAGE-005, WEB-A11Y-001, WEB-A11Y-002 -->
 <!-- @spec WEB-BRAND-005, WEB-BRAND-006, WEB-BRAND-007, WEB-BRAND-009, WEB-BRAND-012, WEB-STYLE-004 -->
 <!-- @spec WEB-NAV-001, WEB-NAV-002, FRND-UI-001, FRND-PAGE-001, FRND-PAGE-004, DEED-UI-001, DEED-GUIDE-001, ACCT-DEV-011 -->
+<!-- @spec DEED-GUIDE-002, GRP-UI-001, GRP-UI-003, GRP-UI-005, GRP-UI-006, GRP-UI-010, GRP-LINK-011, GRP-LINK-012, GRP-LINK-013 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -35,6 +36,7 @@
 <p>Signed in as <span id="display-name"></span></p>
 <p><a id="deeds-link" class="link-button" href="/deeds">Deeds</a></p>
 <p><a id="friends-link" class="link-button secondary" href="/friends">Friends</a></p>
+<p><a id="groups-link" class="link-button secondary" href="/groups">Groups</a></p>
 <p><button id="sign-out" type="button">Sign out</button></p>
 </section>
 
@@ -106,6 +108,76 @@
 <ul id="deed-history" class="deed-list"></ul>
 </section>
 
+<section id="groups" class="card" hidden>
+<h2>Groups</h2>
+<ul id="group-list" class="people"></ul>
+<p id="no-groups" hidden>No groups yet. Start one below.</p>
+
+<h3>Invitations</h3>
+<ul id="group-invitations" class="people"></ul>
+<ul id="spouse-proposals" class="people"></ul>
+<p id="no-group-invitations" hidden>No invitations waiting.</p>
+
+<form id="new-group">
+<h3>New group</h3>
+<p><label for="new-group-name">Group name</label>
+<input id="new-group-name" type="text" maxlength="40" autocomplete="off"></p>
+<p class="actions"><button id="create-group" type="submit">Create the group</button></p>
+</form>
+
+<form id="propose-spouse" hidden>
+<h3>Spouse group</h3>
+<p>A spouse group is for a couple: it keeps the balance between the two of you, with its own points guide.</p>
+<p><label for="spouse-friend">Your partner</label>
+<select id="spouse-friend"></select></p>
+<p class="actions"><button id="propose" type="submit">Propose a spouse group</button></p>
+</form>
+</section>
+
+<section id="group" class="card" hidden>
+<div id="group-found" hidden>
+<h2 id="group-name"></h2>
+<div id="owner-rename" hidden>
+<p class="actions"><button id="rename-group" class="secondary" type="button">Rename</button></p>
+<p id="rename-row" hidden><label for="rename-input">New name</label>
+<input id="rename-input" type="text" maxlength="40" autocomplete="off">
+<button id="save-name" type="button">Save name</button></p>
+</div>
+
+<div id="friends-group-view" hidden>
+<p id="range-picker" class="actions" role="group" aria-label="Date range"></p>
+<ol id="leaderboard" class="leaderboard"></ol>
+
+<h3>Members</h3>
+<ul id="members" class="people"></ul>
+
+<h3>Invite a friend</h3>
+<p><label for="invite-friend">Friend</label>
+<select id="invite-friend"></select>
+<button id="send-invite" type="button">Invite</button></p>
+<ul id="group-suggestions" class="people"></ul>
+
+<div id="group-link-box" hidden>
+<h3>Group link</h3>
+<p id="group-link" class="link-text"></p>
+<p class="actions">
+<button class="share-link" type="button">Share</button>
+<button class="copy-link" type="button">Copy link</button>
+<button id="reset-group-link" class="secondary" type="button">Reset link</button>
+</p>
+</div>
+</div>
+
+<div id="spouse-view" hidden>
+<p id="partners"></p>
+<p id="spouse-balance" class="balance"></p>
+</div>
+
+<p class="actions"><button id="leave-group" class="secondary" type="button">Leave</button></p>
+</div>
+<p id="group-not-found" hidden>That group couldn't be found. <a href="/groups">Back to your groups</a></p>
+</section>
+
 <template id="points-guide">
 <div class="points-guide">
 <p class="guide-title">Points guide</p>
@@ -122,6 +194,22 @@
 </div>
 </template>
 
+<template id="spouse-guide">
+<div class="points-guide">
+<p class="guide-title">Points guide for couples</p>
+<ul>
+<li><span class="guide-points">1</span> Making a cup of tea</li>
+<li><span class="guide-points">5</span> Taking the bins out without being asked</li>
+<li><span class="guide-points">10</span> Doing the washing-up when it was their turn</li>
+<li><span class="guide-points">20</span> Cooking a special dinner</li>
+<li><span class="guide-points">30</span> Breakfast in bed</li>
+<li><span class="guide-points">50</span> Assembling the flat-pack wardrobe</li>
+<li><span class="guide-points">75</span> Planning a surprise date night</li>
+<li><span class="guide-points">100</span> Letting them go on a weekend away with friends</li>
+</ul>
+</div>
+</template>
+
 <section id="invitation" class="card" hidden>
 <div id="invitation-details" hidden>
 <img id="inviter-picture" alt="" width="64" height="64" hidden>
@@ -129,11 +217,13 @@
 <h2 id="invitation-title"></h2>
 <p id="invitation-message"></p>
 <p id="deed-description" hidden></p>
+<p id="invitation-group-name" hidden></p>
 </div>
 <p><a id="invitation-sign-in" class="link-button" href="/oauth2/authorization/facebook" hidden>Sign in with Facebook to accept</a></p>
 <p><a id="invitation-dev-sign-in" class="link-button secondary" hidden>Sign in as a test person</a></p>
 <p id="invitation-actions" class="actions" hidden>
 <button id="accept" type="button">Accept</button>
+<button id="join" type="button" hidden>Join</button>
 <button id="no-thanks" class="secondary" type="button">No thanks</button>
 </p>
 <p id="invitation-done" hidden></p>
@@ -145,6 +235,7 @@
 </p>
 </div>
 <p id="invitation-friends" hidden></p>
+<p id="invitation-member" hidden><span id="invitation-member-text"></span> <a id="invitation-member-link" href="/groups">Go to the group</a></p>
 <p id="invitation-gone" hidden>This link no longer works. Ask the person who sent it for a new one.</p>
 </section>
 

@@ -19,7 +19,7 @@ class RoutingTest extends UiTest {
     void viewPathsServeTheFilledPage() {
         Browser b = browser();
         String home = b.get("/").body();
-        for (String path : List.of("/friends", "/deeds", "/join/AbCdEfGhIjKlMnOpQrSt_-", "/join/anything")) {
+        for (String path : List.of("/friends", "/deeds", "/groups", "/groups/5", "/groups/anything", "/join/AbCdEfGhIjKlMnOpQrSt_-", "/join/anything")) {
             Browser.Response r = b.get(path);
             assertEquals(200, r.status(), path);
             assertEquals("no-cache", r.header("Cache-Control").orElse("").strip(), path);
@@ -40,6 +40,12 @@ class RoutingTest extends UiTest {
         page.navigate(url("/deeds"));
         assertThat(page.locator("#deeds")).isVisible();
         assertThat(page.locator("#friends")).isHidden();
+        page.navigate(url("/groups"));
+        assertThat(page.locator("#groups")).isVisible();
+        assertThat(page.locator("#deeds")).isHidden();
+        page.navigate(url("/groups/999999999"));
+        assertThat(page.locator("#group")).isVisible();
+        assertThat(page.locator("#groups")).isHidden();
         page.navigate(url("/join/AbCdEfGhIjKlMnOpQrSt_-"));
         assertThat(page.locator("#invitation")).isVisible();
         assertThat(page.locator("#deeds")).isHidden();
@@ -58,6 +64,8 @@ class RoutingTest extends UiTest {
         assertEquals("/friends", page.locator("#friends-link").getAttribute("href"));
         assertThat(page.locator("#deeds-link")).isVisible();
         assertEquals("/deeds", page.locator("#deeds-link").getAttribute("href"));
+        assertThat(page.locator("#groups-link")).isVisible();
+        assertEquals("/groups", page.locator("#groups-link").getAttribute("href"));
         page.evaluate("() => { window.__notReloaded = true; }");
         page.locator("#friends-link").click();
         page.waitForURL(url("/friends"));
@@ -100,5 +108,6 @@ class RoutingTest extends UiTest {
         assertOnlyState("#signed-out");
         assertThat(page.locator("#friends-link")).isHidden();
         assertThat(page.locator("#deeds-link")).isHidden();
+        assertThat(page.locator("#groups-link")).isHidden();
     }
 }

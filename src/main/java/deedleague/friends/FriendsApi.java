@@ -160,12 +160,29 @@ public class FriendsApi {
             }
             body.put("deed", deed);
         }
+        if (d.group() != null) {
+            body.put("group", groupBody(d.group()));
+        }
         return body;
     }
 
-    // @spec FRND-INV-006, FRND-INV-007, FRND-INV-008, FRND-INV-009
+    // @spec FRND-INV-006, FRND-INV-007, FRND-INV-008, FRND-INV-009, GRP-LINK-005
     @PostMapping("/api/invitations/{token}/accept")
-    public User acceptInvitation(@AuthenticationPrincipal SignedInUser me, @PathVariable String token) {
-        return invitations.accept(token, me.userId());
+    public Object acceptInvitation(@AuthenticationPrincipal SignedInUser me, @PathVariable String token) {
+        Invitations.Accepted accepted = invitations.accept(token, me.userId());
+        if (accepted.group() == null) {
+            return accepted.inviter();
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("inviter", accepted.inviter());
+        body.put("group", groupBody(accepted.group()));
+        return body;
+    }
+
+    private static Map<String, Object> groupBody(GroupLinks.LinkedGroup group) {
+        Map<String, Object> g = new LinkedHashMap<>();
+        g.put("id", group.id());
+        g.put("name", group.name());
+        return g;
     }
 }

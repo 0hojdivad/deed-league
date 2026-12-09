@@ -87,6 +87,12 @@ shown; the person's display name is.
 If the creator withdraws the deed, its invitation is cancelled. If the invitation expires (30 days)
 unanswered, the deed becomes withdrawn.
 
+### A couple's deed
+
+When a deed is confirmed, it records whether its two people share a spouse group at that moment.
+Such a deed is a **couple's deed** for good (see the groups design); it is otherwise like any other
+deed and still counts towards the balance between the two.
+
 ## When a friendship ends
 
 When two people stop being friends, every pending deed between them becomes withdrawn. Confirmed
@@ -127,9 +133,9 @@ deed between two people who share a spouse group, and the **friends guide** for 
 | 75 | Planning a surprise date night |
 | 100 | Letting them go on a weekend away with friends |
 
-The examples avoid anything that could read as making light of illness, loss or the body. Until the
-groups component exists there are no spouse groups, so every deed uses the friends guide; showing the
-spouse guide is specified with the groups component.
+The examples avoid anything that could read as making light of illness, loss or the body. Whether
+the other person is the person's partner in a spouse group comes from the groups component
+(`GET /api/spouse`), as it stands when the page asks.
 
 ## Balances
 
@@ -207,8 +213,8 @@ deeds.
 
 `deeds`: id, creator, other person (null until an invited person joins), the invitee's name (for a
 deed with someone not yet joined), whether the creator did it, description, points, the day it
-happened, status, who it waits on, number of changes, who asked for removal, and when it was
-recorded, decided and removed.
+happened, status, who it waits on, number of changes, who asked for removal, whether it is a
+couple's deed, and when it was recorded, decided and removed.
 
 ## Dependencies on other components
 
@@ -218,8 +224,10 @@ recorded, decided and removed.
   deeds between the two can be withdrawn; and when a deed invitation expires, so its deed can be.
   The friends view shows each friend's balance.
 - **Web client.** The `/deeds` view and the **Deeds** link on the home view.
-- **Groups and achievements.** They read confirmed deeds (doer, recipient, points, the day it
-  happened) and are designed separately.
+- **Groups.** Confirming a deed asks groups whether its two people share a spouse group. The deeds
+  view asks `GET /api/spouse` to choose the points guide. Leaderboards read confirmed deeds (doer,
+  recipient, points, the day it happened, and whether it is a couple's deed).
+- **Achievements.** Read confirmed deeds and are designed separately.
 
 ## Decisions & Alternatives
 
@@ -243,9 +251,7 @@ recorded, decided and removed.
 1. **Notifications.** Telling people a deed is waiting on them, outside the app.
 2. **Pending deeds that wait for ever.** Whether a deed waiting a long time (other than an invitation)
    should expire.
-3. **Spouse guide.** Showing the spouse guide for deeds between people who share a spouse group,
-   specified and tested with the groups component.
-4. **Haggling history.** Showing each change of points, rather than only the current points and the
+3. **Haggling history. Showing each change of points, rather than only the current points and the
    number of changes.
 
 ## References

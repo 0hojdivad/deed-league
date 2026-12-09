@@ -118,6 +118,67 @@ class SuggestionTest extends AppTest {
         assertEquals("Option 49", s.get(49).get("displayName"));
     }
 
+    /** Creates a friends group owned by {@code owner} and returns its link's token. */
+    private static String groupLink(Member owner, String name) {
+        Browser.Response g = owner.http().sendWithCsrf("POST", "/api/groups", "{\"name\":\"" + name + "\"}");
+        assertEquals(201, g.status(), g.body());
+        long id = Json.id(Json.object(g.body()).get("id"));
+        return token((String) Json.object(owner.http().get("/api/groups/" + id + "/invite-link").body()).get("url"));
+    }
+
+    private static void joinByLink(Member m, String token) {
+        Browser.Response r = m.http().sendWithCsrf("POST", "/api/invitations/" + token + "/accept", null);
+        assertEquals(200, r.status(), r.body());
+    }
+
+    // @spec FRND-SUGG-001, FRND-SUGG-002, FRND-SUGG-004
+    @Test
+    void groupMatesAreSuggested() {
+        Member owner = member("Mates Owner");
+        Member me = member("Mate Me");
+        Member mate = member("Mate Other");
+        String t = groupLink(owner, "Mates");
+        joinByLink(me, t);
+        joinByLink(mate, t);
+        Map<String, Object> s = suggestions(me).stream().filter(u -> Json.id(u.get("id")) == mate.id()).findFirst()
+                .orElseThrow(() -> new AssertionError("group-mate not suggested"));
+        assertEquals("group", s.get("source"));
+        assertEquals(1, ((Number) s.get("sharedFriends")).intValue());
+
+        Member lonelyOwner = member("Lonely Mates Owner");
+        Member a = member("Lonely Mate A");
+        Member b = member("Lonely Mate B");
+        String t2 = groupLink(lonelyOwner, "Lonely");
+        joinByLink(a, t2);
+        joinByLink(b, t2);
+        lonelyOwner.http().sendWithCsrf("DELETE", "/api/friends/" + a.id(), null);
+        lonelyOwner.http().sendWithCsrf("DELETE", "/api/friends/" + b.id(), null);
+        Map<String, Object> only = suggestions(a).stream().filter(u -> Json.id(u.get("id")) == b.id()).findFirst()
+                .orElseThrow(() -> new AssertionError("a group-mate with no shared friends is not suggested"));
+        assertEquals("group", only.get("source"));
+        assertEquals(0, ((Number) only.get("sharedFriends")).intValue());
+        assertFalse(suggestionIds(a).contains(lonelyOwner.id()), "a removed friend is suggested because of a group");
+    }
+
+    // @spec FRND-SUGG-005
+    @Test
+    void facebookThenGroupMatesThenTheRest() {
+        Member owner = member("Order Group Owner");
+        Member me = member("Order Group Me");
+        Member mate = member("Order Group Mate");
+        Member hub = member("Order Group Hub");
+        Member fof = member("Aardvark Friend Of Friends");
+        Member fb = member("Zebra Facebook Match");
+        String t = groupLink(owner, "Ordered");
+        joinByLink(me, t);
+        joinByLink(mate, t);
+        befriend(me, hub);
+        befriend(hub, fof);
+        befriend(owner, fof);
+        jdbc.update("INSERT INTO facebook_friend_matches (user_id, friend_id, found_at) VALUES (?, ?, now())", me.id(), fb.id());
+        assertEquals(List.of(fb.id(), mate.id(), fof.id()), suggestionIds(me));
+    }
+
     // @spec FRND-SUGG-006
     @Test
     void dismissingHidesForTheDismisserOnly() {

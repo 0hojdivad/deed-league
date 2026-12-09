@@ -1,7 +1,7 @@
 # High-Level Design: DeedLeague
 
 DeedLeague is a mobile-first social app for tracking good deeds and kindness between friends,
-with friend balances, group leaderboards and achievements.
+with friend balances, group leaderboards, a personal dashboard and achievements.
 
 ## Problem
 
@@ -55,8 +55,9 @@ other, shown as who is ahead and by how much.
 
 ### Groups
 
-A group is a named set of people with a leaderboard. People join by invitation, which they accept
-before joining:
+A group is a named set of people with a leaderboard. The leaderboard ranks members by the points
+they earned as doer in confirmed deeds with **other members of the same group**, so each group is
+its own competition. People join by invitation, which they accept before joining:
 
 - any member can invite one of their DeedLeague friends;
 - the group's owner can share an **invite link**;
@@ -68,8 +69,24 @@ Each group has a **type**. There are two:
 - **Friends**: an ordinary group, as described above.
 - **Spouse**: a group of exactly two people, for a couple. A person can be in one spouse group at a
   time; it is joined only by a direct invitation between the two (no link, no suggestions). It leads
-  with the balance between the two rather than a leaderboard, has its own light-hearted points
-  guide (topped by "letting them go on a weekend away with friends"), and keeps deeds between the couple out of other groups' leaderboards.
+  with the balance between the two rather than a leaderboard, and has its own light-hearted points
+  guide (topped by "letting them go on a weekend away with friends"). A deed the couple confirm
+  while they share a spouse group is a **couple's deed** for good: it never counts on any other
+  group's leaderboard, even after they leave the spouse group.
+
+### Dashboard
+
+A signed-in person's home view is their **dashboard**, which shows where they stand:
+
+- **Totals**: the points and the number of deeds they have given (as doer) and received (as
+  recipient), each drawn as an animated donut of given against received.
+- **Spouse**: for someone in a spouse group, a donut of their points against their partner's, and a
+  line of the running balance between the two over time.
+- **Groups**: each of their friends groups with its leaderboard.
+
+One **date range** picker (all time, the last year, the last month, the last week) applies to the
+whole dashboard and to group leaderboards. Ranges are rolling, up to today, and count each deed by
+the day it happened. All time is the default.
 
 ### Achievements
 
@@ -86,6 +103,7 @@ notice and reward the things they do for each other. They use DeedLeague on thei
 - Make everyday kindness between friends visible and fun to keep score of.
 - Keep every score agreed by both people it involves, so nobody can inflate it alone.
 - Give groups a friendly competition through leaderboards, and couples a running balance.
+- Show each person, at a glance, how much they give and receive.
 
 ## Non-Goals
 
@@ -137,7 +155,8 @@ Each component below has its own design doc and EARS specs under `docs/intent/<c
 | Delivery pipeline (`delivery`) | GitHub Actions: building and testing on every push, and deploying the jar to the instance. |
 | [Friends](intent/friends/friends-design.md) (`friends`) | Friendships, invite links and invitations (including the joining side of deed invitations), friend requests, suggestions, and connecting the Facebook friend list. |
 | [Deeds](intent/deeds/deeds-design.md) (`deeds`) | Recording deeds, their statuses and the points negotiation, the points guide, and balances between friends. |
-| Groups (`groups`) | Group types (friends and spouse), membership, invitations and invite links, invitation suggestions, and leaderboards. |
+| [Groups](intent/groups/groups-design.md) (`groups`) | Group types (friends and spouse), membership, invitations and invite links, invitation suggestions, leaderboards, and the spouse points guide. |
+| Dashboard (`dashboard`) | The signed-in home view: given and received totals and donuts, the spouse donut and running balance, each group's leaderboard, and the date range picker. |
 | Achievements (`achievements`) | Which achievements exist, how they are earned from confirmed deeds, and how they are shown. |
 
 ### Hosting
@@ -243,6 +262,10 @@ and must be switched to Live mode. A person without a Facebook account cannot us
 | Who deeds can be with | Friends only | Anyone sharing a group | Deeds and balances stay between people who have chosen each other. |
 | Joining groups | Invitations from members to their friends, an owner's invite link, and suggestions from shared friendships | Request-and-approve; link only | Groups grow through real friendships, the link brings in people new to the app, and every invitation is accepted before joining. |
 | Group types | Friends and spouse, with special rules only for spouse groups | Free labels; more types (family, work) | Couples are the clearest case needing different rules; more types can be added when a real difference in behaviour appears. |
+| What a leaderboard counts | Points earned as doer in confirmed deeds between members of that group | All of a member's confirmed deeds, with anyone | Each group is its own competition, about what its members do for each other. Counting every deed would show the same score in every group and let deeds with outsiders decide it. |
+| A couple's deeds on other leaderboards | Left out if confirmed while the two share a spouse group, for good | Left out while they currently share a spouse group, past deeds included | Scores never jump when a couple forms or splits; deeds from before or after still count. |
+| Periods | One rolling date range picker (all time, last year, month, week), counted by the day a deed happened | Calendar periods (this week, this month); fixed tabs for each leaderboard | Rolling ranges always hold a full period of deeds, so a new month does not wipe a group's table to zeros; one picker keeps the dashboard consistent. |
+| Home view | The dashboard | A separate dashboard page | Where a person stands is the first thing they want to see when they open the app. |
 
 ## Success Metrics
 
@@ -250,18 +273,7 @@ and must be switched to Live mode. A person without a Facebook account cannot us
 
 ## Open Questions
 
-To be settled in the component designs:
-
-1. **Leaderboards (groups).** What a group leaderboard ranks: points earned as doer from all
-   confirmed deeds, or only deeds between members of that group; and over which periods (for
-   example, this month and all time).
-2. **Suggestions (groups).** How many members must be friends with someone before they are
-   suggested, who is asked, and whether a dismissed suggestion is hidden for everyone.
-3. **Group rules (groups).** Whether a group has a size limit, and what happens to ownership when
-   the owner leaves.
-4. **Spouse groups (groups).** Whether deeds between a couple are left out of other groups'
-   leaderboards entirely or only hidden from them, and whether a spouse group's history is kept or
-   hidden when the couple leaves it.
+*(none)*
 
 ## References
 

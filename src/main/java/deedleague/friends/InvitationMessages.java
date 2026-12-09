@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
  * The wording of invitations: the link preview's title and the shared message. People are named by
  * display name, never by pronoun; the app is named by the brand name.
  */
-// @spec FRND-MSG-001, FRND-MSG-002, FRND-MSG-003
+// @spec FRND-MSG-001, FRND-MSG-002, FRND-MSG-003, GRP-LINK-010
 @Component
 public class InvitationMessages {
 
@@ -24,6 +24,11 @@ public class InvitationMessages {
     public Message personal(String inviter) {
         return new Message(inviter + " wants to keep score of good deeds with you",
                 "Join " + inviter + " on " + branding.name() + ", where the favours friends do for each other earn points.");
+    }
+
+    public Message group(String owner, String group) {
+        return new Message(owner + " invites you to join " + group,
+                "Join " + group + " on " + branding.name() + " and see who does the most for each other.");
     }
 
     public Message deed(String inviter, InvitedDeeds.Summary deed) {

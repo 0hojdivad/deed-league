@@ -49,6 +49,8 @@ An **invitation** is a link that lets someone become the inviter's friend. There
   accept at the same moment. It is cancelled when the deed is withdrawn, and stops working exactly 30
   days after it was made. What happens to the deed when its invitation expires unanswered is decided
   by the deeds design.
+- **Group link.** A friends group's reusable link, managed by the group's owner. It is made, reset
+  and accepted as the groups design describes, using the same tokens and invitation page.
 
 A link has the form `https://deedleague.com/join/<token>`. The token is derived, not stored: it is
 the first 128 bits of an HMAC-SHA256, keyed with the server secret `LINK_SECRET`, of the invitation's
@@ -71,6 +73,8 @@ The link opens the invitation page, which works whether or not the visitor is si
 | is the inviter | That this is their own link, and how to share it. |
 | is already the inviter's friend | For a personal link, that they are already friends. For a deed invitation, the deed with **Accept** and **No thanks**, as for anyone else. |
 | opened a link that was reset, cancelled, expired or already used | That the link no longer works, with a suggestion to ask the inviter for a new one. |
+
+A group link's page has its own variants, described in the groups design.
 
 **Accept** makes the visitor and the inviter friends straight away; the visitor's acceptance and
 the inviter's sharing of the link are the two agreements. For a deed invitation it also hands the
@@ -126,13 +130,14 @@ Suggestions are people a person may know, who are not already their friend:
   with how many friends they share.
 - **Facebook friends**: people the person is friends with on Facebook who also use DeedLeague, found
   when the person connects their Facebook friend list.
+- **Group-mates**: people who share a friends group with the person.
 
 A suggestion is never the person themselves, an existing friend, someone they have a pending
 request with (either way), someone they have **dismissed**, someone either of them removed as a
 friend, or someone with a declined request between them (either way). A
 dismissed suggestion stays hidden for good, for the person who dismissed it only. Suggestions are
-ordered with Facebook friends first, then by the number of shared friends, then by display name,
-and at most the first 50 are shown.
+ordered with Facebook friends first, then group-mates, then by the number of shared friends, then
+by display name, and at most the first 50 are shown.
 
 Appearing as a suggestion to friends of one's friends is part of using DeedLeague; it is how people
 find each other without search.
@@ -168,8 +173,9 @@ suggestions never come from another person's Facebook account.
 - `friend_requests`: sender, recipient, status (`pending`, `accepted`, `declined`, `cancelled`),
   when it was sent and when it was answered. At most one pending request per pair, in either
   direction.
-- `invitations`: the token hash and the salt the token is derived from, the inviter, the kind (`personal` or `deed`), the deed it carries
-  (for a deed invitation), when it was made, when it expires (deed invitations), when it was used
+- `invitations`: the token hash and the salt the token is derived from, the inviter, the kind
+  (`personal`, `deed` or `group`), the deed it carries (for a deed invitation), the group (for a
+  group link), when it was made, when it expires (deed invitations), when it was used
   and by whom (deed invitations), and when it was reset or cancelled.
 - `facebook_friend_matches`: a person and a matched DeedLeague user, and when the match was found.
 - `dismissed_suggestions`: a person and someone they dismissed.
@@ -191,7 +197,7 @@ All under `/api`, signed in, using the platform's error shape. Users appear as
 | `POST /api/friend-requests` `{"userId"}` | Sends a request to a suggested person. `201`; `404 not_suggested` if they are not a current suggestion. |
 | `POST /api/friend-requests/{id}/accept` and `/decline` | Answers an incoming request. |
 | `DELETE /api/friend-requests/{id}` | Cancels an outgoing request. |
-| `GET /api/suggestions` | Suggestions, each with `source` (`facebook` or `friends`) and `sharedFriends`. |
+| `GET /api/suggestions` | Suggestions, each with `source` (`facebook`, `group` or `friends`) and `sharedFriends`. |
 | `POST /api/suggestions/{userId}/dismiss` | Dismisses a suggestion. `204`. |
 | `GET /api/invite-link` | The person's personal link, made if they have none. |
 | `POST /api/invite-link/reset` | Replaces it with a new link. |
@@ -232,6 +238,10 @@ Wording on these pages:
   become an open redirect.
 - **Web client.** These are the client's first pages beyond `/`, so its History API routing is needed
   now: page paths outside `/api` serve the page, which shows the right view.
+- **Groups.** Group links are invitations of kind `group`, opened on the invitation page; accepting
+  one asks the groups component to add the visitor to the group, and makes the visitor the owner's
+  friend as for a personal link. Groups supplies the group-mates source of suggestions. Friends tells
+  groups when a friendship ends, in the same transaction, so a spouse group between the two ends.
 - **Deeds.** Recording a deed with someone not yet on DeedLeague makes a deed invitation here;
   accepting it hands the deed to the deeds component, withdrawing the deed cancels it, and the deed's
   creator can be given its link again while it works. Friends tells deeds when a friendship ends (in

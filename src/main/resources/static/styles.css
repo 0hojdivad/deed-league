@@ -457,3 +457,93 @@ button:focus-visible {
   color: #cfc6df;
   font-size: 0.9rem;
 }
+
+/* Groups: the range picker, the leaderboard, and the join button on a group link. */
+/* @spec GRP-UI-003 */
+#join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background-color: var(--brand-secondary);
+  color: var(--brand-secondary-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#join[hidden] {
+  display: none;
+}
+
+#range-picker {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+#range-picker .range {
+  flex: 1 1 40%;
+}
+
+#range-picker .range[aria-pressed="true"] {
+  border-color: transparent;
+  background-color: var(--brand-secondary);
+  color: var(--brand-secondary-ink);
+}
+
+.leaderboard {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.leaderboard li {
+  display: grid;
+  grid-template-columns: 2rem 32px 1fr auto;
+  grid-template-areas: "rank picture name points" "rank picture name deeds";
+  align-items: center;
+  gap: 2px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.leaderboard .rank {
+  grid-area: rank;
+  font-family: var(--display-font, inherit);
+  font-size: 1.4rem;
+}
+
+.leaderboard .board-picture {
+  grid-area: picture;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.leaderboard .name {
+  grid-area: name;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.leaderboard .points {
+  grid-area: points;
+  font-weight: 700;
+  text-align: right;
+}
+
+.leaderboard .deeds {
+  grid-area: deeds;
+  color: #cfc6df;
+  font-size: 0.9rem;
+  text-align: right;
+}
+
+#invite-friend {
+  width: 100%;
+  margin-bottom: 8px;
+}

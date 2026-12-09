@@ -36,7 +36,7 @@ public class BrandedPage {
     }
 
     // @spec WEB-PAGE-001, WEB-BRAND-014, WEB-ROUTE-001, FRND-INV-001
-    @GetMapping(path = {"/", "/index.html", "/friends", "/deeds", "/join/**"})
+    @GetMapping(path = {"/", "/index.html", "/friends", "/deeds", "/groups", "/groups/*", "/join/**"})
     public ResponseEntity<String> page(HttpServletRequest request) {
         StringBuilder head = new StringBuilder();
         for (PageHead h : heads) {

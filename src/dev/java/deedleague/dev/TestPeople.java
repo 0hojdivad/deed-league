@@ -94,6 +94,23 @@ public class TestPeople {
             named.update("DELETE FROM facebook_friend_matches WHERE user_id IN (:ids) OR friend_id IN (:ids)", p);
             named.update("DELETE FROM dismissed_suggestions WHERE user_id IN (:ids) OR dismissed_id IN (:ids)", p);
             named.update("DELETE FROM friend_removals WHERE remover_id IN (:ids) OR removed_id IN (:ids)", p);
+            // Groups: spouse groups with a test person end; groups left with only test people go; groups
+            // they owned pass to the earliest-joined remaining member, as when an owner leaves.
+            named.update("DELETE FROM group_invitations WHERE inviter_id IN (:ids) OR invited_id IN (:ids)", p);
+            named.update("DELETE FROM group_removals WHERE user_id IN (:ids)", p);
+            named.update("DELETE FROM group_dismissed_suggestions WHERE user_id IN (:ids) OR dismissed_id IN (:ids)", p);
+            named.update("DELETE FROM spouse_proposals WHERE proposer_id IN (:ids) OR partner_id IN (:ids)", p);
+            String doomedGroups = "SELECT g.id FROM groups g WHERE (g.type = 'spouse' AND EXISTS (SELECT 1 FROM group_members m "
+                    + "WHERE m.group_id = g.id AND m.user_id IN (:ids))) OR NOT EXISTS (SELECT 1 FROM group_members m "
+                    + "WHERE m.group_id = g.id AND m.user_id NOT IN (:ids))";
+            named.update("UPDATE invitations SET ended_at = now() WHERE kind = 'group' AND ended_at IS NULL AND group_id IN (" + doomedGroups + ")", p);
+            named.update("DELETE FROM groups WHERE id IN (" + doomedGroups + ")", p);
+            named.update("DELETE FROM group_members WHERE user_id IN (:ids)", p);
+            named.update("""
+                    UPDATE groups g SET owner_id = (SELECT m.user_id FROM group_members m WHERE m.group_id = g.id
+                                                    ORDER BY m.joined_at, m.user_id LIMIT 1)
+                    WHERE g.owner_id IN (:ids)
+                    """, p);
             // A session's attributes go with it (ON DELETE CASCADE).
             named.update("DELETE FROM spring_session WHERE principal_name IN (:names)", p);
             return named.update("DELETE FROM users WHERE id IN (:ids)", p);

@@ -224,4 +224,58 @@ class DeedsPageTest extends UiTest {
         assertThat(page.locator("#friend-list > li[data-user-id='" + behind.id() + "'] .balance")).hasText("Kim Ahead is 30 ahead");
         assertThat(page.locator("#friend-list > li[data-user-id='" + square.id() + "'] .balance")).hasText("All square");
     }
+
+    static final List<String> SPOUSE_GUIDE = List.of("Making a cup of tea", "Taking the bins out without being asked",
+            "Doing the washing-up when it was their turn", "Cooking a special dinner", "Breakfast in bed",
+            "Assembling the flat-pack wardrobe", "Planning a surprise date night", "Letting them go on a weekend away with friends");
+
+    private void assertSpouseGuide(Locator guide) {
+        assertThat(guide).isVisible();
+        for (String example : SPOUSE_GUIDE) {
+            assertThat(guide).containsText(example);
+        }
+        assertThat(guide).not().containsText("Buying a coffee");
+    }
+
+    /** Makes the two a spouse group (they must already be friends). */
+    private static void pairUp(Member a, Member b) {
+        Browser.Response p = a.http().sendWithCsrf("POST", "/api/spouse-proposals", "{\"friendId\":" + b.id() + "}");
+        assertEquals(201, p.status(), p.body());
+        Browser.Response ok = b.http().sendWithCsrf("POST", "/api/spouse-proposals/" + Json.id(Json.object(p.body()).get("id")) + "/accept", null);
+        assertEquals(200, ok.status(), ok.body());
+    }
+
+    // @spec DEED-GUIDE-002, DEED-GUIDE-003, DEED-GUIDE-001
+    @Test
+    void spouseGuideForThePartner() {
+        Member[] p = pair("Guide Spouse Me", "Guide Spouse Partner");
+        Member friend = member("Guide Plain Friend");
+        befriend(p[0], friend);
+        pairUp(p[0], p[1]);
+        openDeeds(p[0]);
+        page.locator("#deed-with").selectOption(String.valueOf(p[1].id()));
+        assertSpouseGuide(page.locator("#record-deed .points-guide"));
+        page.locator("#deed-with").selectOption(String.valueOf(friend.id()));
+        assertGuide(page.locator("#record-deed .points-guide"));
+        page.locator("#deed-with").selectOption("invitee");
+        assertGuide(page.locator("#record-deed .points-guide"));
+        page.locator("#deed-with").selectOption(String.valueOf(p[1].id()));
+        assertSpouseGuide(page.locator("#record-deed .points-guide"));
+    }
+
+    // @spec DEED-GUIDE-002, DEED-GUIDE-001
+    @Test
+    void spouseGuideWhenChangingAPartnersPoints() {
+        Member[] p = pair("Haggling Spouse", "Haggled Spouse");
+        Member friend = member("Haggling Friend");
+        befriend(p[1], friend);
+        pairUp(p[0], p[1]);
+        long fromPartner = recordByApi(p[0], p[1], true, 10, "Made tea");
+        long fromFriend = recordByApi(friend, p[1], true, 10, "Lent a charger");
+        openDeeds(p[1]);
+        deed("#waiting-on-me", fromPartner).locator(".change-points").click();
+        assertSpouseGuide(deed("#waiting-on-me", fromPartner).locator(".points-guide"));
+        deed("#waiting-on-me", fromFriend).locator(".change-points").click();
+        assertGuide(deed("#waiting-on-me", fromFriend).locator(".points-guide"));
+    }
 }
