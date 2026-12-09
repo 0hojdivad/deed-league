@@ -102,6 +102,15 @@ public class Invitations {
         jdbc.update("UPDATE invitations SET ended_at = now() WHERE kind = 'deed' AND deed_id = ? AND ended_at IS NULL", deedId);
     }
 
+    /** The token of the deed's working deed invitation, if it has one. */
+    // @spec FRND-DINV-005
+    public Optional<String> deedInvitationToken(long deedId) {
+        return jdbc.query("""
+                SELECT id, salt FROM invitations
+                WHERE kind = 'deed' AND deed_id = ? AND ended_at IS NULL AND used_at IS NULL AND expires_at > now()
+                """, (rs, n) -> tokens.token(rs.getLong("id"), rs.getBytes("salt")), deedId).stream().findFirst();
+    }
+
     private long nextId() {
         return jdbc.queryForObject("SELECT nextval(pg_get_serial_sequence('invitations', 'id'))", Long.class);
     }

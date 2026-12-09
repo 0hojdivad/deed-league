@@ -31,15 +31,19 @@ friends. Friendships start in three ways:
 
 A deed is something one person (the **doer**) did for another (the **recipient**), with a short
 description and a number of **points** from 1 to 100. The app offers a light-hearted guide to
-points, from "1 point: buying a coffee" to "100 points: donating a kidney".
+points, from "1 point: buying a coffee" to "100 points: being there for someone through a really
+tough time", with a separate guide for couples.
 
 Either the doer or the recipient can record a deed. It counts only once **both agree**:
 
 - A new deed is **pending** with the other person, who can **confirm** it, **decline** it, or
   **change its points**.
-- Changing the points sends the deed back to the creator as pending, to accept or decline the new
-  value. At any moment exactly one of the two is waiting to act.
+- Changing the points sends the deed back to the other side, who can confirm, decline or change them
+  again; after three changes in all, the next person can only confirm or decline. At any moment
+  exactly one of the two is waiting to act.
 - The creator can **withdraw** a deed while it is pending with the other person.
+- A confirmed deed is removed only if both agree: either person asks, and the other agrees.
+- A deed records the day it happened, which leaderboards count by.
 
 A deed's status (pending, confirmed, declined or withdrawn) is central: only confirmed deeds count
 towards balances, leaderboards and achievements.
@@ -65,7 +69,7 @@ Each group has a **type**. There are two:
 - **Spouse**: a group of exactly two people, for a couple. A person can be in one spouse group at a
   time; it is joined only by a direct invitation between the two (no link, no suggestions). It leads
   with the balance between the two rather than a leaderboard, has its own light-hearted points
-  guide, and keeps deeds between the couple out of other groups' leaderboards.
+  guide (topped by "letting them go on a weekend away with friends"), and keeps deeds between the couple out of other groups' leaderboards.
 
 ### Achievements
 
@@ -130,7 +134,7 @@ Each component below has its own design doc and EARS specs under `docs/intent/<c
 | [Web client](intent/web-client/web-client-design.md) (`web-client`) | The single-page app's shell: layout and navigation, branding from environment variables, and the visual style. |
 | Delivery pipeline (`delivery`) | GitHub Actions: building and testing on every push, and deploying the jar to the instance. |
 | [Friends](intent/friends/friends-design.md) (`friends`) | Friendships, invite links and invitations (including the joining side of deed invitations), friend requests, suggestions, and connecting the Facebook friend list. |
-| Deeds (`deeds`) | Recording deeds, their statuses and the points negotiation, the points guide, and balances between friends. |
+| [Deeds](intent/deeds/deeds-design.md) (`deeds`) | Recording deeds, their statuses and the points negotiation, the points guide, and balances between friends. |
 | Groups (`groups`) | Group types (friends and spouse), membership, invitations and invite links, invitation suggestions, and leaderboards. |
 | Achievements (`achievements`) | Which achievements exist, how they are earned from confirmed deeds, and how they are shown. |
 
@@ -231,8 +235,9 @@ and must be switched to Live mode. A person without a Facebook account cannot us
 | Friendships | Managed inside DeedLeague, with the Facebook friend list as an optional source of suggestions | Imported from Facebook via `user_friends`; no Facebook friend list at all | `user_friends` needs Meta App Review and returns only friends who already use the app, so friendships must not depend on it; as suggestions it still helps people find friends already here. |
 | Finding friends | Personal invite links, deed invitations, and suggestions (friends of friends, Facebook friends) | Searching all users by name | Without emails or a full friend list, links are how new people arrive; suggestions find people already here. Search would let anyone find anyone, against private by default, and Facebook names are not unique. |
 | Who records a deed | Either the doer or the recipient, and the other confirms | Only the doer, with the recipient confirming; only the recipient, as thanks, with no confirmation; anyone, with group members vouching | Either side can start, so neither forgetting nor modesty loses a deed, and confirmation means nobody scores alone. Recipient-only recording needs no confirmation but loses deeds the recipient forgets; open vouching invites inflation and makes friend balances secondary. |
-| Disagreeing about points | The other person may change the points, which sends the deed back to the creator | Accept or decline only; either side free to edit | Lets people settle on a value without starting again, while keeping the rule that both agree to what counts. |
-| Points range | 1 to 100, with a light-hearted guide | A small fixed scale (1 to 3); every deed worth 1 | A wide range lets a lift to the airport and a kidney differ, and the guide keeps values comparable between people. |
+| Disagreeing about points | Either side may change the points, sending the deed back, up to three changes in all | Accept or decline only; unlimited back and forth; either side free to edit | Lets people haggle playfully without starting again, while the limit stops a deed bouncing forever and both still agree to what counts. |
+| Removing a confirmed deed | Only when both agree | Never; either person alone | Mistakes can be undone, but nobody can wipe out points the other earned. |
+| Points range | 1 to 100, with a light-hearted guide | A small fixed scale (1 to 3); every deed worth 1 | A wide range lets a coffee and a week of looking after someone's pets differ, and the guide keeps values comparable between people. |
 | Who deeds can be with | Friends only | Anyone sharing a group | Deeds and balances stay between people who have chosen each other. |
 | Joining groups | Invitations from members to their friends, an owner's invite link, and suggestions from shared friendships | Request-and-approve; link only | Groups grow through real friendships, the link brings in people new to the app, and every invitation is accepted before joining. |
 | Group types | Friends and spouse, with special rules only for spouse groups | Free labels; more types (family, work) | Couples are the clearest case needing different rules; more types can be added when a real difference in behaviour appears. |
@@ -245,20 +250,16 @@ and must be switched to Live mode. A person without a Facebook account cannot us
 
 To be settled in the component designs:
 
-1. **Counter-offers (deeds).** When a deed comes back to its creator with changed points, can the
-   creator only accept or decline, or also change the points again?
-2. **Leaderboards (groups).** What a group leaderboard ranks: points earned as doer from all
+1. **Leaderboards (groups).** What a group leaderboard ranks: points earned as doer from all
    confirmed deeds, or only deeds between members of that group; and over which periods (for
    example, this month and all time).
-3. **Suggestions (groups).** How many members must be friends with someone before they are
+2. **Suggestions (groups).** How many members must be friends with someone before they are
    suggested, who is asked, and whether a dismissed suggestion is hidden for everyone.
-4. **Group rules (groups).** Whether a group has a size limit, and what happens to ownership when
+3. **Group rules (groups).** Whether a group has a size limit, and what happens to ownership when
    the owner leaves.
-5. **Spouse groups (groups).** Whether deeds between a couple are left out of other groups'
+4. **Spouse groups (groups).** Whether deeds between a couple are left out of other groups'
    leaderboards entirely or only hidden from them, and whether a spouse group's history is kept or
    hidden when the couple leaves it.
-6. **Editing and history (deeds).** Whether a confirmed deed can ever be changed or removed (for
-   example, when a friendship ends).
 
 ## References
 

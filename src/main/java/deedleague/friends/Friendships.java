@@ -1,9 +1,11 @@
 package deedleague.friends;
 
 import deedleague.accounts.Users.User;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -14,9 +16,11 @@ public class Friendships {
     static final RowMapper<User> USER = (rs, n) -> new User(rs.getLong("id"), rs.getString("display_name"), rs.getString("picture_url"));
 
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
-    public Friendships(JdbcTemplate jdbc) {
+    public Friendships(JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.events = events;
     }
 
     public boolean areFriends(long a, long b) {
@@ -52,8 +56,12 @@ public class Friendships {
                 a, b, b, a);
     }
 
-    /** Ends a friendship, recording who removed whom. False if they were not friends. */
-    // @spec FRND-SHIP-003, FRND-SHIP-004
+    /**
+     * Ends a friendship, recording who removed whom, and tells the deeds component in the same
+     * transaction. False if they were not friends.
+     */
+    // @spec FRND-SHIP-003, FRND-SHIP-004, FRND-SHIP-006
+    @Transactional
     public boolean remove(long remover, long removed) {
         int ended = jdbc.update("DELETE FROM friendships WHERE user_a = least(?, ?) AND user_b = greatest(?, ?)",
                 remover, removed, remover, removed);
@@ -64,6 +72,7 @@ public class Friendships {
                 INSERT INTO friend_removals (remover_id, removed_id, removed_at) VALUES (?, ?, now())
                 ON CONFLICT (remover_id, removed_id) DO UPDATE SET removed_at = EXCLUDED.removed_at
                 """, remover, removed);
+        events.publishEvent(new FriendshipEnded(remover, removed));
         return true;
     }
 

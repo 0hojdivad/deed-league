@@ -23,8 +23,7 @@ public class InvitationMessages {
 
     public Message personal(String inviter) {
         return new Message(inviter + " wants to keep score of good deeds with you",
-                "Join " + inviter + " on " + branding.name() + ", where the favours friends do for each other earn points. "
-                        + "A coffee is 1 point; a kidney is 100.");
+                "Join " + inviter + " on " + branding.name() + ", where the favours friends do for each other earn points.");
     }
 
     public Message deed(String inviter, InvitedDeeds.Summary deed) {

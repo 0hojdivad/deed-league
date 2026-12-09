@@ -47,7 +47,20 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
  *       {@code .decline}, {@code .cancel}, {@code .add}, {@code .dismiss}; {@code #invite-link}
  *       (the link as text), {@code #reset-link}, {@code #find-facebook} (a);</li>
  *   <li>{@code .share-link} and {@code .copy-link}: share and copy buttons, in the friends view and
- *       on one's own invitation.</li>
+ *       on one's own invitation;</li>
+ *   <li>in the friends view, each friend's {@code li} has a {@code .balance} with the balance text;</li>
+ *   <li>the signed-in home view has {@code #deeds-link}; deeds view {@code #deeds}: the form
+ *       {@code #record-deed} with {@code #deed-with} (a select: friends' IDs, and {@code invitee}),
+ *       {@code #invitee-name}, radios {@code input[name=who]} valued {@code me} and {@code them},
+ *       {@code #new-description}, {@code #new-points}, {@code #new-day}, {@code #record}, and a
+ *       {@code .points-guide}; {@code #new-invite} showing {@code #new-invite-link} with
+ *       {@code .share-link} and {@code .copy-link}; lists {@code #waiting-on-me},
+ *       {@code #waiting-on-them} and {@code #deed-history} of {@code li[data-deed-id]} with buttons
+ *       {@code .confirm}, {@code .decline}, {@code .change-points} (which opens
+ *       {@code .points-input}, {@code .save-points} and a {@code .points-guide} in the item),
+ *       {@code .agree}, {@code .refuse}, {@code .withdraw}, {@code .ask-remove},
+ *       {@code .cancel-removal}, and for invitee deeds {@code .invite-link} text with
+ *       {@code .share-link} and {@code .copy-link}.</li>
  * </ul>
  * Profile pictures in these tests live on {@code https://pictures.test/}, which tests route.
  */

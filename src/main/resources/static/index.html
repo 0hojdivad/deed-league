@@ -4,7 +4,7 @@
 <!-- Everything the page fetches is its own, apart from profile pictures and an https logo. -->
 <!-- @spec WEB-PAGE-003, WEB-PAGE-004, WEB-PAGE-005, WEB-A11Y-001, WEB-A11Y-002 -->
 <!-- @spec WEB-BRAND-005, WEB-BRAND-006, WEB-BRAND-007, WEB-BRAND-009, WEB-BRAND-012, WEB-STYLE-004 -->
-<!-- @spec WEB-NAV-001, WEB-NAV-002, FRND-UI-001, FRND-PAGE-001, FRND-PAGE-004 -->
+<!-- @spec WEB-NAV-001, WEB-NAV-002, FRND-UI-001, FRND-PAGE-001, FRND-PAGE-004, DEED-UI-001, DEED-GUIDE-001 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -33,7 +33,8 @@
 <img id="picture" alt="" width="64" height="64" hidden>
 <span id="initials" hidden></span>
 <p>Signed in as <span id="display-name"></span></p>
-<p><a id="friends-link" class="link-button" href="/friends">Friends</a></p>
+<p><a id="deeds-link" class="link-button" href="/deeds">Deeds</a></p>
+<p><a id="friends-link" class="link-button secondary" href="/friends">Friends</a></p>
 <p><button id="sign-out" type="button">Sign out</button></p>
 </section>
 
@@ -64,6 +65,60 @@
 <button id="reset-link" class="secondary" type="button">Reset link</button>
 </p>
 </section>
+
+<section id="deeds" class="card" hidden>
+<h2>Deeds</h2>
+<form id="record-deed">
+<h3>Record a deed</h3>
+<p><label for="deed-with">Who was it with?</label>
+<select id="deed-with"></select></p>
+<p id="invitee-row" hidden><label for="invitee-name">Their name</label>
+<input id="invitee-name" type="text" maxlength="60" autocomplete="off"></p>
+<fieldset class="who">
+<legend>Who did it?</legend>
+<label><input type="radio" name="who" value="me" checked> I did it</label>
+<label><input type="radio" name="who" value="them"> They did it</label>
+</fieldset>
+<p><label for="new-description">What was done?</label>
+<input id="new-description" type="text" maxlength="140" autocomplete="off"></p>
+<p><label for="new-points">Points (1 to 100)</label>
+<input id="new-points" type="number" min="1" max="100" step="1" value="10"></p>
+<p><label for="new-day">When did it happen?</label>
+<input id="new-day" type="date"></p>
+<p class="actions"><button id="record" type="submit">Record the deed</button></p>
+</form>
+<div id="new-invite" hidden>
+<p>Send this link so they can join and confirm the deed:</p>
+<p id="new-invite-link" class="link-text"></p>
+<p class="actions">
+<button class="share-link" type="button">Share</button>
+<button class="copy-link" type="button">Copy link</button>
+</p>
+</div>
+
+<h3>Waiting on you</h3>
+<ul id="waiting-on-me" class="deed-list"></ul>
+<h3>Waiting on them</h3>
+<ul id="waiting-on-them" class="deed-list"></ul>
+<h3>History</h3>
+<ul id="deed-history" class="deed-list"></ul>
+</section>
+
+<template id="points-guide">
+<div class="points-guide">
+<p class="guide-title">Points guide</p>
+<ul>
+<li><span class="guide-points">1</span> Buying a coffee</li>
+<li><span class="guide-points">5</span> Lending a phone charger for the day</li>
+<li><span class="guide-points">10</span> Picking up shopping</li>
+<li><span class="guide-points">20</span> Cooking dinner</li>
+<li><span class="guide-points">30</span> A lift to the airport</li>
+<li><span class="guide-points">50</span> Helping move house</li>
+<li><span class="guide-points">75</span> Looking after the pets for a week</li>
+<li><span class="guide-points">100</span> Being there for someone through a really tough time</li>
+</ul>
+</div>
+</template>
 
 <section id="invitation" class="card" hidden>
 <div id="invitation-details" hidden>

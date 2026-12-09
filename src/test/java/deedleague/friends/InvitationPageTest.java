@@ -6,7 +6,6 @@ import deedleague.support.Browser;
 import deedleague.support.Json;
 import deedleague.support.UiTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -19,9 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The invitation page at /join/&lt;token&gt;, in the browser. */
 class InvitationPageTest extends UiTest {
-
-    @Autowired
-    DeedInvitations deedInvitations;
 
     private String personalToken(Member host) {
         return token(inviteLink(host));
@@ -48,7 +44,7 @@ class InvitationPageTest extends UiTest {
     @Test
     void signingInFromTheInvitationComesBackToIt() {
         Member host = member("Return Host");
-        String token = deedInvitations.invite(deeds.deed(true, 25, "Fixed the boiler"), host.id());
+        String token = deedInvitation(host, true, 25, "Fixed the boiler").token();
         page.navigate(url("/join/" + token));
         assertThat(page.locator("#invitation-sign-in")).isVisible();
         facebook.approveNextDialog(newPerson("Returning Guest"));
@@ -78,7 +74,7 @@ class InvitationPageTest extends UiTest {
     void noThanksGoesHomeAndLeavesTheInvitation() {
         Member host = member("Declined Host");
         Member guest = member("Hesitant Guest");
-        String token = deedInvitations.invite(deeds.deed(false, 5, "Not sure"), host.id());
+        String token = deedInvitation(host, false, 5, "Not sure").token();
         signInInPage(guest.facebook());
         page.navigate(url("/join/" + token));
         page.locator("#no-thanks").click();

@@ -3,7 +3,6 @@ package deedleague.support;
 import deedleague.DeedLeagueApplication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -20,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and the fake Facebook. Subclasses with the same configuration share one application context.
  */
 @SpringBootTest(classes = DeedLeagueApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(FakeDeeds.Config.class)
 public abstract class AppTest {
 
     public static final String CLIENT_ID = "test-client-id";
@@ -34,8 +32,6 @@ public abstract class AppTest {
     protected Environment environment;
     @Autowired
     protected JdbcTemplate jdbc;
-    @Autowired
-    protected FakeDeeds deeds;
 
     /** A signed-in person, with an HTTP client holding their session and CSRF cookies. */
     public record Member(long id, String name, FakeFacebook.Person facebook, Browser http) {
@@ -43,15 +39,17 @@ public abstract class AppTest {
 
     /** The properties every application test (and every extra application started by a test) uses. */
     public static Map<String, String> properties() {
-        return Map.of(
-                "spring.datasource.url", DATABASE_URL,
-                "spring.datasource.username", TestDatabase.USER,
-                "spring.datasource.password", TestDatabase.PASSWORD,
-                "FACEBOOK_CLIENT_ID", CLIENT_ID,
-                "FACEBOOK_CLIENT_SECRET", CLIENT_SECRET,
-                "LINK_SECRET", LINK_SECRET,
-                "deedleague.facebook.dialog-base-url", facebook.baseUrl(),
-                "deedleague.facebook.graph-base-url", facebook.baseUrl());
+        return Map.ofEntries(
+                Map.entry("spring.datasource.url", DATABASE_URL),
+                Map.entry("spring.datasource.username", TestDatabase.USER),
+                Map.entry("spring.datasource.password", TestDatabase.PASSWORD),
+                Map.entry("FACEBOOK_CLIENT_ID", CLIENT_ID),
+                Map.entry("FACEBOOK_CLIENT_SECRET", CLIENT_SECRET),
+                Map.entry("LINK_SECRET", LINK_SECRET),
+                // Expired deed invitations are noticed every second in tests (production: well within a minute).
+                Map.entry("deedleague.invitations.expiry-check", "PT1S"),
+                Map.entry("deedleague.facebook.dialog-base-url", facebook.baseUrl()),
+                Map.entry("deedleague.facebook.graph-base-url", facebook.baseUrl()));
     }
 
     @DynamicPropertySource
@@ -113,6 +111,39 @@ public abstract class AppTest {
         Browser.Response r = m.http().get("/api/suggestions");
         assertEquals(200, r.status(), "GET /api/suggestions: " + r.body());
         return Json.array(r.body()).stream().map(u -> Json.id(u.get("id"))).toList();
+    }
+
+    /** A deed recorded with someone not yet on DeedLeague: its ID and its invitation's token. */
+    public record InvitedDeed(long deedId, String token) {
+    }
+
+    /** Records a deed with an invitee, through the API, and returns it with its invitation token. */
+    protected static InvitedDeed deedInvitation(Member creator, boolean iDidIt, int points, String description) {
+        Browser.Response r = creator.http().sendWithCsrf("POST", "/api/deeds", "{\"inviteeName\":\"Someone New\",\"iDidIt\":" + iDidIt
+                + ",\"description\":" + quote(description) + ",\"points\":" + points + ",\"happenedOn\":\"" + today() + "\"}");
+        assertEquals(201, r.status(), "recording a deed with an invitee: " + r.body());
+        Map<String, Object> deed = Json.object(r.body());
+        return new InvitedDeed(Json.id(deed.get("id")), token((String) deed.get("inviteLink")));
+    }
+
+    /** Today's UTC date, as YYYY-MM-DD. */
+    protected static String today() {
+        return java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+    }
+
+    /** {@code text} as a JSON string literal. */
+    protected static String quote(String text) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (char c : text.toCharArray()) {
+            if (c == '"' || c == '\\') {
+                sb.append('\\').append(c);
+            } else if (c < 0x20) {
+                sb.append(String.format("\\u%04x", (int) c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.append('"').toString();
     }
 
     /** Starts sign-in and returns the {@code state} the application sent to Facebook. */
