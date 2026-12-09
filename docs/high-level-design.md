@@ -118,7 +118,9 @@ notice and reward the things they do for each other. They use DeedLeague on thei
 - **Local development and tests:** an embedded PostgreSQL 18 (real PostgreSQL binaries started by
   the build, from the `io.zonky.test` embedded-postgres artifacts), so neither a local PostgreSQL
   installation nor Docker is needed and every environment runs the same major version as production.
-- **Authentication:** Facebook Login via Spring Security's OAuth2 client.
+- **Authentication:** Facebook Login via Spring Security's OAuth2 client. Under `./gradlew bootRun`
+  only, a development sign-in lets a developer sign in as made-up people without Facebook; it is
+  never part of the built jar.
 - **Configuration:** all secrets and settings, including branding (app name, colours), come from
   environment variables.
 

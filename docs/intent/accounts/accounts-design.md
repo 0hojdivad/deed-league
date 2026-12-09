@@ -51,6 +51,58 @@ page: a path of exactly `/join/` followed by a 22-character base64url token. Any
 value is ignored and the person lands on `/`, so the parameter cannot send anyone to another site.
 The server keeps the accepted return path in the session while the person is at Facebook.
 
+### Development sign-in
+
+Trying anything between two people (friends, invitations, deeds) needs several DeedLeague users, and
+each would otherwise need its own Facebook account with a role on the Meta app. Under
+`./gradlew bootRun` only, a **development sign-in** lets the developer sign in as made-up people
+instead.
+
+- **Only in development, only with the local database.** Its code lives in the `dev` source set,
+  which `bootRun` adds to the classpath and the jar never contains, so the deployed application cannot
+  offer it. It is also switched on only when this run actually started the embedded local
+  database: with a database URL configured by any means (`SPRING_DATASOURCE_URL`, `.env` or a
+  property, pointing at any other database, production included), it does not exist, so made-up
+  people can only ever be created in the local database. As a further guard, it answers only
+  requests from the machine itself (`127.0.0.1` or `::1`, as the application sees the address after
+  the forwarded headers it trusts); anything else gets `404`. `bootRun` listens on every network
+  interface, so a phone on the same network can open the app, but it is never offered the
+  development sign-in.
+- **The page.** `/dev/sign-in` is a small server-rendered page, in the app's style, with a name field
+  and **Sign in**, and a button for each made-up person signed in before, in alphabetical order (ignoring
+  letter case), to switch quickly. Each button posts the person's name, never their `dev:` ID, since no response ever
+  carries a Facebook ID. Every name on the page is HTML-escaped.
+- **The person.** Signing in as a name creates or reuses a user record whose Facebook ID is `dev:`
+  followed by the name in lower case (locale-independent, so one name never becomes two people),
+  with no picture. Real Facebook IDs are digits only, so these can never clash with a real person.
+  "Sam" and "sam" are therefore the same person; as with Facebook sign-in, the display name is set
+  on every sign-in, so the latest spelling shows. The display name is the name followed by
+  ` (test)`, such as "Sam (test)", so a made-up person, and every friendship and deed with them, is
+  easy to tell apart wherever their name appears. A typed name that already ends in "(test)" has
+  that ending removed first, so it is never doubled, and "(test)" alone is not a name. The name follows the rules for names: 1 to 60
+  characters on one line, trimmed.
+- **Clearing them.** Made-up people are kept in the local database across restarts, with everything
+  they did. **Remove all test people** on the page deletes every made-up person and everything that
+  involves them: deeds (including deeds between them and real people), friendships, friend requests,
+  invitations they made or used, suggestions, dismissals, removals, Facebook matches and their
+  sessions. A real person's deed invitation that a made-up person accepted goes with its deed; a
+  real person's personal link stays, since accepting one is not recorded on the link. The deletion
+  runs in one transaction, so it removes everything or nothing. Real people and everything only
+  between real people are left as they were. The page
+  then says "Removed N test people."; a name it cannot accept gets "Please enter a name of 1 to 60
+  characters."
+- **The session.** Sign-in works as after a Facebook sign-in: a new session ID, the same 30-day
+  session and cookie, and a CSRF token required on the form. It accepts the same `return` page as
+  Facebook sign-in (an invitation page), so invitation links can be tried too.
+- **Finding it.** While the development sign-in exists, the web client shows a **Sign in as a test
+  person** link under **Sign in with Facebook**, on the signed-out view and the invitation page.
+  The server tells the page by adding a `<meta name="deedleague-dev-sign-in">` tag, only to requests
+  from the machine itself; without it (in the jar, or from another device), the link never appears.
+
+Made-up people are otherwise ordinary users in the local database: they can be friends, record
+deeds and accept invitations. Facebook friends cannot be connected for them, since they have no
+Facebook account.
+
 ### Redirect URIs and the reverse proxy
 
 In production the app sits behind Caddy, which terminates HTTPS. Because the app honours Caddy's
@@ -168,6 +220,8 @@ start-up with a message naming the missing variable.
 | Profile pictures | Store Facebook's picture URL, refreshed at each sign-in, initials when it fails | Downloading and storing the image; no pictures | Facebook's URLs expire, but refreshing at sign-in keeps active users' pictures working with no image storage. Storing images would need file storage the stack does not have. |
 | Unauthenticated API requests | `401` with a JSON error | Redirect to Facebook | A redirect is meaningless to a `fetch` call; a `401` lets the single-page app show its own sign-in screen. |
 | CSRF protection | Spring Security's cookie CSRF token on state-changing `/api` requests | Relying on `SameSite=Lax` alone | `SameSite=Lax` blocks most cross-site posts, but not those from same-site subdomains or older browsers; the token closes the gap at little cost. |
+| Marking made-up people | " (test)" added to their display name | A new field in every user object the API returns | Marks them everywhere their name appears, without changing the API or the web client. |
+| Trying features with several people locally | A development-only sign-in as made-up people | A Facebook test or tester account per person; a fake Facebook in development | Each extra Facebook account needs Meta app roles and accepting invitations; a fake Facebook would mean pointing development at different Facebook URLs. Keeping it in the `dev` source set, and loopback-only, means it cannot reach production. |
 | Page after sign-in | `/`, or the invitation page sign-in started from | Always `/`; returning to any page the person started from | Someone opening an invitation must land back on it to accept it. Allowing only invitation paths keeps the return from becoming an open redirect; other pages have no need yet. |
 | Removing DeedLeague in Facebook | Not handled; the session runs until it expires | Handling Facebook's deauthorize callback to end sessions | The callback needs a signed-request endpoint, and the person has already chosen to leave; their DeedLeague data is not shared further by an open session. |
 | Graph API version | Pinned in configuration | Spring Security's built-in Facebook provider settings | The built-in settings point at a long-retired Graph API version, which Facebook silently upgrades; pinning makes the version visible and its upgrades deliberate. |
