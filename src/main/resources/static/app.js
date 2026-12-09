@@ -1,12 +1,13 @@
 // The web client's script. Designs: docs/intent/web-client/web-client-design.md and
 // docs/intent/friends/friends-design.md (the friends and invitation views) and
-// docs/intent/deeds/deeds-design.md (the deeds view and balances).
+// docs/intent/deeds/deeds-design.md (the deeds view and balances) and
+// docs/intent/groups/groups-design.md (the groups and group views, group links, the spouse guide).
 //
 // The page asks the server who is signed in (GET /api/me) and shows the view for its path: home at
-// "/", deeds at "/deeds", friends at "/friends", and the invitation at "/join/<token>". It never guesses from local
-// storage. Links between views change the address with the History API, without reloading.
+// "/", deeds at "/deeds", friends at "/friends", groups at "/groups", a group at "/groups/<id>", and
+// the invitation at "/join/<token>". It never guesses from local storage. Links between views change the address with the History API, without reloading.
 
-const CONTAINERS = ['checking', 'signed-in', 'signed-out', 'unavailable', 'friends', 'deeds', 'invitation'];
+const CONTAINERS = ['checking', 'signed-in', 'signed-out', 'unavailable', 'friends', 'deeds', 'groups', 'group', 'invitation'];
 const ME_TIMEOUT_MS = 10_000;
 const SIGN_IN_FAILED = "Sign-in with Facebook didn't complete. Please try again.";
 const SIGN_OUT_FAILED = "Sign-out didn't work. Please try again.";
@@ -44,6 +45,12 @@ function currentView() {
   if (path === '/deeds') {
     return 'deeds';
   }
+  if (path === '/groups') {
+    return 'groups';
+  }
+  if (/^\/groups\/[^/]+$/.test(path)) {
+    return 'group';
+  }
   if (path.startsWith('/join/')) {
     return 'invitation';
   }
@@ -52,7 +59,8 @@ function currentView() {
 
 /** Whether a same-site path is one of the page's views (and so needs no reload). */
 function isView(path) {
-  return path === '/' || path === '/friends' || path === '/deeds' || path.startsWith('/join/');
+  return path === '/' || path === '/friends' || path === '/deeds' || path === '/groups'
+    || /^\/groups\/[^/]+$/.test(path) || path.startsWith('/join/');
 }
 
 /**
@@ -90,7 +98,7 @@ async function askMe() {
 }
 
 /** Shows what an askMe() answer means for the current view. */
-// @spec WEB-STATE-003, WEB-STATE-004, WEB-STATE-005, WEB-ROUTE-002, FRND-UI-006, DEED-UI-008
+// @spec WEB-STATE-003, WEB-STATE-004, WEB-STATE-005, WEB-ROUTE-002, FRND-UI-006, DEED-UI-008, GRP-UI-009
 function render(answer) {
   me = answer.state === 'signed-in' ? answer.me : null;
   const view = currentView();
@@ -107,6 +115,12 @@ function render(answer) {
   } else if (view === 'deeds') {
     show('deeds');
     showDeeds();
+  } else if (view === 'groups') {
+    show('groups');
+    showGroups();
+  } else if (view === 'group') {
+    show('group');
+    showGroup();
   } else {
     showPerson(answer.me);
     show('signed-in');
@@ -414,10 +428,27 @@ async function resetLink() {
 
 let newInviteLink = null;
 
-/** A fresh copy of the points guide. */
-// @spec DEED-GUIDE-001
-function pointsGuide() {
-  return $('points-guide').content.firstElementChild.cloneNode(true);
+/** The person's spouse-group partner's ID, from GET /api/spouse when the deeds view last opened. */
+let partnerId = null;
+
+/** A fresh copy of the points guide: the spouse guide for the person's partner, the friends guide otherwise. */
+// @spec DEED-GUIDE-001, DEED-GUIDE-002
+function pointsGuide(otherId) {
+  const which = otherId !== undefined && otherId !== null && otherId === partnerId ? 'spouse-guide' : 'points-guide';
+  return $(which).content.firstElementChild.cloneNode(true);
+}
+
+/** Shows beside the form's points the guide for the person chosen. */
+// @spec DEED-GUIDE-001, DEED-GUIDE-002, DEED-GUIDE-003
+function showFormGuide() {
+  const value = $('deed-with').value;
+  const guide = pointsGuide(/^\d+$/.test(value) ? Number(value) : null);
+  const old = $('record-deed').querySelector('.points-guide');
+  if (old) {
+    old.replaceWith(guide);
+  } else {
+    $('new-points').parentElement.after(guide);
+  }
 }
 
 /** Today in the browser's time zone, as YYYY-MM-DD. */
@@ -502,7 +533,7 @@ function deedItem(d, list) {
 }
 
 /** The inline editor for changing a deed's points, with the guide beside it. */
-// @spec DEED-UI-003, DEED-GUIDE-001
+// @spec DEED-UI-003, DEED-GUIDE-001, DEED-GUIDE-002
 function openPointsEditor(li, d) {
   if (li.querySelector('.points-editor')) {
     return;
@@ -516,7 +547,7 @@ function openPointsEditor(li, d) {
   input.value = String(d.points);
   input.setAttribute('aria-label', 'New points (1 to 100)');
   editor.append(input, deedButton('save-points', 'Save points',
-    () => deedAct('POST', `/api/deeds/${d.id}/points`, { points: Number(input.value) })), pointsGuide());
+    () => deedAct('POST', `/api/deeds/${d.id}/points`, { points: Number(input.value) })), pointsGuide(d.with ? d.with.id : null));
   li.append(editor);
   input.focus();
 }
@@ -524,13 +555,16 @@ function openPointsEditor(li, d) {
 /** Fills the deeds view: the form's friends, and the three lists. */
 // @spec DEED-UI-001, DEED-UI-003, DEED-UI-004, DEED-UI-005
 async function showDeeds() {
-  const [friendsR, deedsR] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/deeds')]);
-  if ([friendsR, deedsR].some((r) => r === null || r.status !== 200)) {
+  const [friendsR, deedsR, spouseR] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/deeds'),
+    api('GET', '/api/spouse')]);
+  if ([friendsR, deedsR, spouseR].some((r) => r === null || r.status !== 200)) {
     render(await askMe());
     return;
   }
   const friends = await json(friendsR);
   const deeds = await json(deedsR);
+  const spouse = await json(spouseR);
+  partnerId = spouse && spouse.partner ? spouse.partner.id : null;
   const select = $('deed-with');
   const chosen = select.value;
   const options = friends.map((f) => {
@@ -552,9 +586,7 @@ async function showDeeds() {
   if (!$('new-day').value) {
     $('new-day').value = localToday();
   }
-  if (!$('record-deed').querySelector('.points-guide')) {
-    $('new-points').parentElement.after(pointsGuide());
-  }
+  showFormGuide();
   $('waiting-on-me').replaceChildren(...deeds.waitingOnMe.map((d) => deedItem(d, 'waiting-on-me')));
   $('waiting-on-them').replaceChildren(...deeds.waitingOnThem.map((d) => deedItem(d, 'waiting-on-them')));
   $('deed-history').replaceChildren(...deeds.history.map((d) => deedItem(d, 'deed-history')));
@@ -610,6 +642,369 @@ const FIELD_NAMES = {
 };
 
 // ---------------------------------------------------------------------------------------------
+// The groups view and a group's view
+
+const RANGES = [['all', 'All time', null], ['year', 'Last year', 364], ['month', 'Last month', 29], ['week', 'Last week', 6]];
+
+/** The group shown in the group view, and the range chosen for its leaderboard. */
+let currentGroup = null;
+let groupRange = 'all';
+let groupLink = null;
+
+/** A button that is disabled while its action runs. */
+function actionButton(className, label, action) {
+  return deedButton(className, label, action);
+}
+
+/** A spouse group is named by its two partners. */
+function groupLabel(g) {
+  return g.type === 'spouse' ? `${me.displayName} & ${g.partner ? g.partner.displayName : ''}` : g.name;
+}
+
+/** Runs a groups API call, redraws the groups view, and says when it failed. */
+async function groupsAct(method, path, body) {
+  const response = await api(method, path, body);
+  if (response === null || response.status >= 400) {
+    say(SOMETHING_FAILED);
+  } else {
+    say('');
+  }
+  await showGroups();
+  return response;
+}
+
+/** Fills the groups view: groups, invitations, proposals, and the forms. */
+// @spec GRP-UI-001, GRP-UI-002, GRP-UI-008
+async function showGroups() {
+  const [groupsR, friendsR] = await Promise.all([api('GET', '/api/groups'), api('GET', '/api/friends')]);
+  if ([groupsR, friendsR].some((r) => r === null || r.status !== 200)) {
+    render(await askMe());
+    return;
+  }
+  const all = await json(groupsR);
+  const friends = await json(friendsR);
+
+  $('group-list').replaceChildren(...all.groups.map((g) => {
+    const li = element('li');
+    li.setAttribute('data-group-id', String(g.id));
+    const a = element('a', 'person-name', groupLabel(g));
+    a.href = `/groups/${g.id}`;
+    li.append(a, element('span', 'person-detail',
+      g.type === 'spouse' ? 'Spouse group' : `${g.memberCount} member${g.memberCount === 1 ? '' : 's'}`));
+    return li;
+  }));
+  $('no-groups').hidden = all.groups.length > 0;
+
+  $('group-invitations').replaceChildren(...all.invitations.map((inv) => {
+    const li = element('li');
+    li.setAttribute('data-invitation-id', String(inv.id));
+    li.append(element('span', 'person-name', `${inv.from.displayName} invited you to join ${inv.group.name}.`));
+    const actions = element('span', 'person-actions');
+    actions.append(
+      actionButton('accept', 'Accept', () => groupsAct('POST', `/api/group-invitations/${inv.id}/accept`)),
+      actionButton('decline secondary', 'Decline', () => groupsAct('POST', `/api/group-invitations/${inv.id}/decline`)));
+    li.append(actions);
+    return li;
+  }));
+
+  const proposal = (p, text, buttons) => {
+    const li = element('li');
+    li.setAttribute('data-proposal-id', String(p.id));
+    li.append(element('span', 'person-name', text));
+    const actions = element('span', 'person-actions');
+    actions.append(...buttons);
+    li.append(actions);
+    return li;
+  };
+  $('spouse-proposals').replaceChildren(
+    ...all.proposals.incoming.map((p) => proposal(p, `${p.with.displayName} wants to start a spouse group with you.`, [
+      actionButton('accept', 'Accept', () => groupsAct('POST', `/api/spouse-proposals/${p.id}/accept`)),
+      actionButton('decline secondary', 'Decline', () => groupsAct('POST', `/api/spouse-proposals/${p.id}/decline`))])),
+    ...all.proposals.outgoing.map((p) => proposal(p, `Waiting for ${p.with.displayName} to answer your spouse group proposal.`, [
+      actionButton('cancel secondary', 'Cancel', () => groupsAct('DELETE', `/api/spouse-proposals/${p.id}`))])));
+  $('no-group-invitations').hidden = all.invitations.length + all.proposals.incoming.length + all.proposals.outgoing.length > 0;
+
+  const paired = all.groups.some((g) => g.type === 'spouse');
+  $('propose-spouse').hidden = paired || all.proposals.outgoing.length > 0;
+  $('spouse-friend').replaceChildren(...friends.map((f) => {
+    const o = element('option', '', f.displayName);
+    o.value = String(f.id);
+    return o;
+  }));
+}
+
+/** Creates a friends group with the name in the form. */
+// @spec GRP-UI-001
+async function createGroup(event) {
+  event.preventDefault();
+  const response = await api('POST', '/api/groups', { name: $('new-group-name').value });
+  const body = response === null ? null : await json(response);
+  if (response !== null && response.status === 201) {
+    $('new-group-name').value = '';
+    say('');
+  } else if (body && body.error === 'invalid_group') {
+    say('Please give the group a name of up to 40 characters.');
+  } else if (body && body.error === 'too_many_groups') {
+    say("You're in 20 groups already. Leave one to start another.");
+  } else {
+    say(SOMETHING_FAILED);
+  }
+  await showGroups();
+}
+
+/** Proposes a spouse group to the friend chosen. */
+// @spec GRP-UI-001
+async function proposeSpouse(event) {
+  event.preventDefault();
+  const value = $('spouse-friend').value;
+  if (value === '') {
+    return;
+  }
+  await groupsAct('POST', '/api/spouse-proposals', { friendId: Number(value) });
+}
+
+/** The ID in a /groups/<id> address, or null when it is not a number. */
+function groupIdFromPath() {
+  const raw = location.pathname.slice('/groups/'.length);
+  return /^\d{1,18}$/.test(raw) ? raw : null;
+}
+
+/** The day {@code n} days before today in the browser's time zone, as YYYY-MM-DD. */
+// @spec GRP-UI-004
+function daysBefore(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function showGroupNotFound() {
+  $('group-found').hidden = true;
+  $('group-not-found').hidden = false;
+}
+
+/** Fills a group's view: a friends group's leaderboard and members, or a spouse group's balance. */
+// @spec GRP-UI-003, GRP-UI-005, GRP-UI-006, GRP-UI-008, GRP-UI-010
+async function showGroup() {
+  const id = groupIdFromPath();
+  if (currentGroup === null || String(currentGroup.id) !== id) {
+    groupRange = 'all';
+  }
+  if (id === null) {
+    showGroupNotFound();
+    return;
+  }
+  const response = await api('GET', `/api/groups/${id}`);
+  if (response !== null && response.status === 404) {
+    currentGroup = null;
+    showGroupNotFound();
+    return;
+  }
+  if (response === null || response.status !== 200) {
+    render(await askMe());
+    return;
+  }
+  const g = await json(response);
+  currentGroup = g;
+  $('group-not-found').hidden = true;
+  $('group-found').hidden = false;
+  $('rename-row').hidden = true;
+  const spouse = g.type === 'spouse';
+  $('friends-group-view').hidden = spouse;
+  $('spouse-view').hidden = !spouse;
+  $('owner-rename').hidden = !g.iAmOwner;
+  $('group-link-box').hidden = !g.iAmOwner;
+  if (spouse) {
+    await showSpouseGroup(g);
+  } else {
+    await showFriendsGroup(g);
+  }
+}
+
+/** A spouse group: the two partners, the balance between them, and the spouse guide. */
+// @spec GRP-UI-006
+async function showSpouseGroup(g) {
+  const partner = g.members.find((m) => m.id !== me.id);
+  $('group-name').textContent = 'Spouse group';
+  $('range-picker').replaceChildren();
+  $('partners').textContent = `${me.displayName} & ${partner ? partner.displayName : ''}`;
+  const balancesR = await api('GET', '/api/balances');
+  const balances = balancesR !== null && balancesR.status === 200 ? await json(balancesR) : [];
+  const balance = partner ? balances.find((b) => b.friend.id === partner.id) : null;
+  $('spouse-balance').textContent = partner ? balanceText(partner, balance) : '';
+  const old = $('spouse-view').querySelector('.points-guide');
+  const guide = $('spouse-guide').content.firstElementChild.cloneNode(true);
+  if (old) {
+    old.replaceWith(guide);
+  } else {
+    $('spouse-view').append(guide);
+  }
+}
+
+/** A friends group: range picker, leaderboard, members, inviting, suggestions, and the owner's controls. */
+// @spec GRP-UI-003, GRP-UI-005
+async function showFriendsGroup(g) {
+  $('group-name').textContent = g.name;
+  $('range-picker').replaceChildren(...RANGES.map(([key, label]) => {
+    const b = element('button', 'range secondary', label);
+    b.type = 'button';
+    b.setAttribute('data-range', key);
+    b.setAttribute('aria-pressed', String(key === groupRange));
+    b.onclick = () => {
+      groupRange = key;
+      for (const other of $('range-picker').querySelectorAll('.range')) {
+        other.setAttribute('aria-pressed', String(other.getAttribute('data-range') === key));
+      }
+      showLeaderboard(g.id);
+    };
+    return b;
+  }));
+  const requests = [api('GET', '/api/friends'), api('GET', `/api/groups/${g.id}/suggestions`)];
+  if (g.iAmOwner) {
+    requests.push(api('GET', `/api/groups/${g.id}/invite-link`));
+  }
+  const [friendsR, suggestionsR, linkR] = await Promise.all(requests);
+  await showLeaderboard(g.id);
+  const friends = friendsR !== null && friendsR.status === 200 ? await json(friendsR) : [];
+  const suggestions = suggestionsR !== null && suggestionsR.status === 200 ? await json(suggestionsR) : [];
+
+  const memberIds = new Set(g.members.map((m) => m.id));
+  $('members').replaceChildren(...g.members.map((m) => personItem(m, 'data-user-id', m.id,
+    g.iAmOwner && m.id !== me.id ? [['remove secondary', 'Remove', async () => {
+      if (confirm(`Remove ${m.displayName} from ${g.name}?`)) {
+        await groupAct('DELETE', `/api/groups/${g.id}/members/${m.id}`);
+      }
+    }]] : [], m.id === g.owner.id ? 'owner' : undefined)));
+
+  const choose = element('option', '', 'Choose a friend…');
+  choose.value = '';
+  $('invite-friend').replaceChildren(choose, ...friends.filter((f) => !memberIds.has(f.id)).map((f) => {
+    const o = element('option', '', f.displayName);
+    o.value = String(f.id);
+    return o;
+  }));
+
+  $('group-suggestions').replaceChildren(...suggestions.map((s) => personItem(s, 'data-user-id', s.id, [
+    ['invite', 'Invite', () => inviteToGroup(s)],
+    ['dismiss secondary', 'Dismiss', () => groupAct('POST', `/api/groups/${g.id}/suggestions/${s.id}/dismiss`)],
+  ], `friends with ${s.memberFriends} members`)));
+
+  groupLink = linkR && linkR.status === 200 ? { ...(await json(linkR)), title: g.name, message: '' } : null;
+  $('group-link').textContent = groupLink ? groupLink.url : '';
+}
+
+/** The leaderboard for the range chosen; all time asks with no {@code from}. */
+// @spec GRP-UI-003, GRP-UI-004
+async function showLeaderboard(groupId) {
+  const days = RANGES.find(([key]) => key === groupRange)[2];
+  const query = days === null ? '' : `?from=${daysBefore(days)}`;
+  const response = await api('GET', `/api/groups/${groupId}/leaderboard${query}`);
+  if (response === null || response.status !== 200) {
+    say(SOMETHING_FAILED);
+    return;
+  }
+  const rows = await json(response);
+  $('leaderboard').replaceChildren(...rows.map((row) => {
+    const li = element('li');
+    li.setAttribute('data-user-id', String(row.member.id));
+    const img = element('img', 'board-picture');
+    img.alt = '';
+    img.width = 32;
+    img.height = 32;
+    if (typeof row.member.pictureUrl === 'string' && row.member.pictureUrl !== '') {
+      img.src = row.member.pictureUrl;
+      img.onerror = () => {
+        img.style.visibility = 'hidden';
+      };
+    }
+    li.append(element('span', 'rank', String(row.rank)), img, element('span', 'name', row.member.displayName),
+      element('span', 'points', `${row.points} point${row.points === 1 ? '' : 's'}`),
+      element('span', 'deeds', `${row.deeds} deed${row.deeds === 1 ? '' : 's'}`));
+    return li;
+  }));
+}
+
+/** Runs a call on the group shown, then redraws it; failures say so. */
+async function groupAct(method, path, body) {
+  const response = await api(method, path, body);
+  if (response === null || response.status >= 400) {
+    say(SOMETHING_FAILED);
+  }
+  await showGroup();
+  return response;
+}
+
+/** Invites a friend to the group shown, saying the outcome. */
+// @spec GRP-UI-003, GRP-UI-011
+async function inviteToGroup(friend) {
+  const response = await api('POST', `/api/groups/${currentGroup.id}/invitations`, { userId: friend.id });
+  const body = response === null ? null : await json(response);
+  if (response !== null && (response.status === 201 || response.status === 200)) {
+    say(`Invitation sent to ${friend.displayName}.`);
+  } else if (body && body.error === 'not_invitable') {
+    say(`${friend.displayName} can't be invited to this group.`);
+  } else if (body && body.error === 'already_member') {
+    say(`${friend.displayName} is already in this group.`);
+  } else {
+    say(SOMETHING_FAILED);
+  }
+  await showGroup();
+}
+
+async function inviteChosenFriend() {
+  const select = $('invite-friend');
+  if (select.value === '') {
+    return;
+  }
+  const option = select.options[select.selectedIndex];
+  await inviteToGroup({ id: Number(select.value), displayName: option.textContent });
+}
+
+/** Leaves the group shown, after confirming, and goes back to the groups view. */
+// @spec GRP-UI-007
+async function leaveGroup() {
+  const g = currentGroup;
+  if (g === null) {
+    return;
+  }
+  const partner = g.type === 'spouse' ? g.members.find((m) => m.id !== me.id) : null;
+  const question = g.type === 'spouse'
+    ? `Leave your spouse group with ${partner ? partner.displayName : ''}? It ends for both of you.`
+    : `Leave ${g.name}?`;
+  if (!confirm(question)) {
+    return;
+  }
+  const response = await api('DELETE', `/api/groups/${g.id}/members/${me.id}`);
+  if (response !== null && response.status === 204) {
+    navigate('/groups');
+  } else {
+    say(SOMETHING_FAILED);
+  }
+}
+
+/** Resets the group link, after confirming. */
+// @spec GRP-UI-007
+async function resetGroupLink() {
+  if (currentGroup !== null && confirm('Make a new link? The current link will stop working.')) {
+    await groupAct('POST', `/api/groups/${currentGroup.id}/invite-link/reset`);
+  }
+}
+
+/** Renames the group shown with the name typed. */
+// @spec GRP-UI-005
+async function saveGroupName() {
+  const response = await api('PATCH', `/api/groups/${currentGroup.id}`, { name: $('rename-input').value });
+  const body = response === null ? null : await json(response);
+  if (response !== null && response.status === 200) {
+    say('');
+  } else if (body && body.error === 'invalid_group') {
+    say('Please give the group a name of up to 40 characters.');
+  } else {
+    say(SOMETHING_FAILED);
+  }
+  await showGroup();
+}
+
+// ---------------------------------------------------------------------------------------------
 // The development sign-in link
 
 /**
@@ -630,7 +1025,8 @@ if (DEV_SIGN_IN !== null) {
 let invitation = null;
 
 const INVITATION_PARTS = ['invitation-details', 'invitation-sign-in', 'invitation-dev-sign-in', 'invitation-actions',
-  'invitation-done', 'invitation-own', 'invitation-friends', 'invitation-gone', 'deed-description', 'inviter-picture'];
+  'invitation-done', 'invitation-own', 'invitation-friends', 'invitation-gone', 'deed-description', 'inviter-picture',
+  'invitation-group-name', 'invitation-member'];
 
 /** The token in the address, as typed (the browser keeps the path URL-encoded). */
 function invitationToken() {
@@ -651,6 +1047,7 @@ function showParts(...parts) {
 
 /** Fills the invitation view for the visitor: signed out, the inviter, already a friend, or invited. */
 // @spec FRND-PAGE-001, FRND-PAGE-004, FRND-PAGE-007, FRND-PAGE-008, FRND-PAGE-009
+// @spec GRP-LINK-011, GRP-LINK-012, GRP-LINK-013
 async function showInvitation() {
   showParts();
   const response = await api('GET', `/api/invitations/${encodeURIComponent(invitationToken())}`);
@@ -682,6 +1079,14 @@ async function showInvitation() {
     $('deed-description').textContent = description;
     parts.push('deed-description');
   }
+  const group = invitation.kind === 'group' ? invitation.group : null;
+  if (group) {
+    $('invitation-group-name').textContent = group.name;
+    parts.push('invitation-group-name');
+  }
+  $('invitation-sign-in').textContent = group ? 'Sign in with Facebook to join' : 'Sign in with Facebook to accept';
+  $('accept').hidden = group !== null;
+  $('join').hidden = group === null;
 
   if (me === null) {
     $('invitation-sign-in').href = '/oauth2/authorization/facebook?return=' + encodeURIComponent(location.pathname);
@@ -690,6 +1095,10 @@ async function showInvitation() {
       parts.push('invitation-dev-sign-in');
     }
     showParts(...parts, 'invitation-sign-in');
+  } else if (group && await isMember(group.id)) {
+    showMember(group);
+  } else if (group) {
+    showParts(...parts, 'invitation-actions');
   } else if (me.id === inviter.id) {
     showParts(...parts, 'invitation-own');
   } else if (invitation.kind === 'personal' && await isFriend(inviter.id)) {
@@ -697,6 +1106,44 @@ async function showInvitation() {
     showParts('invitation-friends');
   } else {
     showParts(...parts, 'invitation-actions');
+  }
+}
+
+async function isMember(groupId) {
+  const response = await api('GET', `/api/groups/${groupId}`);
+  return response !== null && response.status === 200;
+}
+
+function showMember(group) {
+  $('invitation-member-text').textContent = `You're already in ${group.name}.`;
+  $('invitation-member-link').href = `/groups/${group.id}`;
+  showParts('invitation-member');
+}
+
+/** Join: become a member of the group, and go to it; a refusal says why. */
+// @spec GRP-LINK-012, GRP-LINK-014, GRP-LINK-015
+async function joinGroup() {
+  const button = $('join');
+  button.disabled = true;
+  try {
+    const response = await api('POST', `/api/invitations/${encodeURIComponent(invitationToken())}/accept`);
+    const body = response === null ? null : await json(response);
+    const group = invitation.group;
+    if (response !== null && response.status === 200) {
+      navigate(`/groups/${group.id}`);
+    } else if (response !== null && response.status === 410) {
+      showParts('invitation-gone');
+    } else if (body && body.error === 'already_member') {
+      showMember(group);
+    } else if (body && body.error === 'group_full') {
+      say(`${group.name} is full.`);
+    } else if (body && body.error === 'too_many_groups') {
+      say(`You're in 20 groups already. Leave one to join ${group.name}.`);
+    } else {
+      say(SOMETHING_FAILED);
+    }
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -786,6 +1233,7 @@ window.addEventListener('popstate', () => {
 $('sign-out').addEventListener('click', signOut);
 $('try-again').addEventListener('click', tryAgain);
 $('accept').addEventListener('click', acceptInvitation);
+$('join').addEventListener('click', joinGroup);
 $('no-thanks').addEventListener('click', declineInvitation);
 $('reset-link').addEventListener('click', resetLink);
 setUpSharing($('friends'), () => personalLink);
@@ -793,8 +1241,21 @@ setUpSharing($('new-invite'), () => newInviteLink);
 $('record-deed').addEventListener('submit', recordDeed);
 $('deed-with').addEventListener('change', () => {
   $('invitee-row').hidden = $('deed-with').value !== 'invitee';
+  showFormGuide();
 });
 setUpSharing($('invitation-own'), ownInvitationLink);
+$('new-group').addEventListener('submit', createGroup);
+$('propose-spouse').addEventListener('submit', proposeSpouse);
+$('send-invite').addEventListener('click', inviteChosenFriend);
+$('leave-group').addEventListener('click', leaveGroup);
+$('reset-group-link').addEventListener('click', resetGroupLink);
+$('rename-group').addEventListener('click', () => {
+  $('rename-input').value = currentGroup ? currentGroup.name : '';
+  $('rename-row').hidden = false;
+  $('rename-input').focus();
+});
+$('save-name').addEventListener('click', saveGroupName);
+setUpSharing($('group-link-box'), () => groupLink);
 
 // Shown again from the back/forward cache: the session may have changed, so ask again.
 // @spec WEB-STATE-009

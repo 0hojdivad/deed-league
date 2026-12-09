@@ -23,15 +23,16 @@ import java.util.Set;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class PageCaching extends OncePerRequestFilter {
 
-    private static final Set<String> PAGE_FILES = Set.of("/", "/index.html", "/friends", "/deeds", "/app.js", "/styles.css", "/brand.css");
+    private static final Set<String> PAGE_FILES = Set.of("/", "/index.html", "/friends", "/deeds", "/groups", "/app.js", "/styles.css", "/brand.css");
     private static final String JOIN = "/join/";
+    private static final String GROUP = "/groups/";
     private static final String FONTS = "/fonts/";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-        if (PAGE_FILES.contains(path) || path.startsWith(JOIN)) {
+        if (PAGE_FILES.contains(path) || path.startsWith(JOIN) || (path.startsWith(GROUP) && path.indexOf('/', GROUP.length()) < 0)) {
             response.setHeader("Cache-Control", "no-cache");
         } else if (path.startsWith(FONTS) && path.endsWith(".woff2")) {
             response.setHeader("Cache-Control", "public, max-age=31536000, immutable");

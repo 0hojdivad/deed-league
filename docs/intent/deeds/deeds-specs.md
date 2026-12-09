@@ -32,6 +32,7 @@ sign-in and uses the platform's error shape.
 - [x] **DEED-FLOW-007**: When two actions on the same deed (confirm, decline, a points change, withdraw, or asking for, agreeing to, refusing or cancelling a removal) arrive at the same moment, the application shall apply at most one of them, and refuse the other with `409` and error `deed_changed`.
 - [x] **DEED-FLOW-008**: If a person names a deed that does not exist or is not one of their own deeds, then the application shall respond `404` with error `no_such_deed`, without saying whether the deed exists.
 - [x] **DEED-FLOW-009**: The application shall never change a deed that is declined, withdrawn or removed.
+- [x] **DEED-FLOW-010**: When a deed is confirmed, the application shall record it as a couple's deed if, at that moment, its two people share a spouse group, and never change that afterwards.
 
 ## Removing a confirmed deed
 
@@ -71,7 +72,10 @@ sign-in and uses the platform's error shape.
 
 ## Points guide
 
-- [x] **DEED-GUIDE-001**: While a person is recording a deed, or changing a deed's points, the page shall show beside the points the friends guide's examples (every deed uses the friends guide until spouse groups exist): 1 Buying a coffee; 5 Lending a phone charger for the day; 10 Picking up shopping; 20 Cooking dinner; 30 A lift to the airport; 50 Helping move house; 75 Looking after the pets for a week; 100 Being there for someone through a really tough time.
+- [x] **DEED-GUIDE-001**: While a person is recording a deed, or changing a deed's points, with someone who is not their spouse-group partner, the page shall show beside the points the friends guide's examples: 1 Buying a coffee; 5 Lending a phone charger for the day; 10 Picking up shopping; 20 Cooking dinner; 30 A lift to the airport; 50 Helping move house; 75 Looking after the pets for a week; 100 Being there for someone through a really tough time.
+
+- [x] **DEED-GUIDE-002**: While a person is recording a deed, or changing a deed's points, with their spouse-group partner (as `GET /api/spouse` gives when the deeds view opens), the page shall show beside the points, instead of the friends guide, the spouse guide's examples: 1 Making a cup of tea; 5 Taking the bins out without being asked; 10 Doing the washing-up when it was their turn; 20 Cooking a special dinner; 30 Breakfast in bed; 50 Assembling the flat-pack wardrobe; 75 Planning a surprise date night; 100 Letting them go on a weekend away with friends.
+- [x] **DEED-GUIDE-003**: When the person changes who a deed being recorded is with, the page shall switch to the guide that fits the newly chosen person.
 
 ## Deeds view
 

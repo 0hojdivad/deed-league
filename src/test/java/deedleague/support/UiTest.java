@@ -63,7 +63,28 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
  *       {@code .share-link} and {@code .copy-link};</li>
  *   <li>development sign-in links (shown only while the page carries the development sign-in tag):
  *       {@code #dev-sign-in-link} (a) in the signed-out state, {@code #invitation-dev-sign-in} (a) in
- *       the invitation view.</li>
+ *       the invitation view;</li>
+ *   <li>the signed-in home view has {@code #groups-link}; groups view {@code #groups}: lists
+ *       {@code #group-list} of {@code li[data-group-id]} each holding an {@code a} to the group,
+ *       {@code #group-invitations} of {@code li[data-invitation-id]} with {@code .accept} and
+ *       {@code .decline}, {@code #spouse-proposals} of {@code li[data-proposal-id]} with {@code .accept},
+ *       {@code .decline} and {@code .cancel}; {@code #new-group-name} and {@code #create-group}; the form
+ *       {@code #propose-spouse} with {@code #spouse-friend} (a select of friends' IDs) and
+ *       {@code #propose};</li>
+ *   <li>group view {@code #group}: {@code #group-name}; range buttons {@code .range} with
+ *       {@code data-range} {@code all}, {@code year}, {@code month}, {@code week} and
+ *       {@code aria-pressed}; {@code #leaderboard} of {@code li[data-user-id]} holding {@code .rank},
+ *       an {@code img}, {@code .name}, {@code .points}, {@code .deeds}; {@code #members} of
+ *       {@code li[data-user-id]} with {@code .remove} (owner only); {@code #invite-friend} (a select of
+ *       friends' IDs) and {@code #send-invite}; {@code #group-suggestions} of {@code li[data-user-id]}
+ *       with {@code .invite} and {@code .dismiss}; {@code #leave-group}; for the owner
+ *       {@code #rename-group} (opening {@code #rename-input} and {@code #save-name}), {@code #group-link}
+ *       (the link as text) with {@code .share-link} and {@code .copy-link}, and
+ *       {@code #reset-group-link}; for a spouse group {@code #spouse-view} holding {@code #partners},
+ *       {@code #spouse-balance} and a {@code .points-guide}; {@code #group-not-found} holding an
+ *       {@code a} to {@code /groups};</li>
+ *   <li>invitation view, for a group link: {@code #invitation-group-name}, {@code #join}, and
+ *       {@code #invitation-member} (holding an {@code a} to the group) for a member.</li>
  * </ul>
  * Profile pictures in these tests live on {@code https://pictures.test/}, which tests route.
  */

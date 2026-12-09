@@ -5,7 +5,10 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
-/** People a person may know: friends of friends and Facebook friend matches. */
+/**
+ * People a person may know: friends of friends, Facebook friend matches and group-mates. Group-mates
+ * are read from the groups component's {@code group_members}, as the groups design supplies them.
+ */
 @Repository
 public class Suggestions {
 
@@ -30,15 +33,20 @@ public class Suggestions {
                 GROUP BY 1),
             facebook AS (
                 SELECT friend_id AS id FROM facebook_friend_matches, me WHERE user_id = me.id),
-            candidates AS (SELECT id FROM shared UNION SELECT id FROM facebook)
+            group_mates AS (
+                SELECT DISTINCT other.user_id AS id
+                FROM group_members mine JOIN group_members other ON other.group_id = mine.group_id, me
+                WHERE mine.user_id = me.id AND NOT mine.spouse),
+            candidates AS (SELECT id FROM shared UNION SELECT id FROM facebook UNION SELECT id FROM group_mates)
             SELECT u.id, u.display_name, u.picture_url,
-                   CASE WHEN fb.id IS NOT NULL THEN 'facebook' ELSE 'friends' END AS source,
+                   CASE WHEN fb.id IS NOT NULL THEN 'facebook' WHEN gm.id IS NOT NULL THEN 'group' ELSE 'friends' END AS source,
                    coalesce(s.n, 0) AS shared_friends
             FROM candidates c
             JOIN users u ON u.id = c.id
             CROSS JOIN me
             LEFT JOIN shared s ON s.id = c.id
             LEFT JOIN facebook fb ON fb.id = c.id
+            LEFT JOIN group_mates gm ON gm.id = c.id
             WHERE c.id <> me.id
               AND c.id NOT IN (SELECT id FROM my_friends)
               AND NOT EXISTS (SELECT 1 FROM friend_requests r
@@ -55,10 +63,10 @@ public class Suggestions {
         this.jdbc = jdbc;
     }
 
-    /** The first 50 suggestions: Facebook matches first, then by shared friends, then by name. */
+    /** The first 50 suggestions: Facebook matches first, then group-mates, then the rest, each by shared friends, then by name. */
     // @spec FRND-SUGG-001, FRND-SUGG-002, FRND-SUGG-003, FRND-SUGG-004, FRND-SUGG-005
     public List<Suggestion> of(long userId) {
-        return jdbc.query(QUERY + " ORDER BY (fb.id IS NOT NULL) DESC, shared_friends DESC, u.display_name, u.id LIMIT " + LIMIT,
+        return jdbc.query(QUERY + " ORDER BY (fb.id IS NOT NULL) DESC, (gm.id IS NOT NULL) DESC, shared_friends DESC, u.display_name, u.id LIMIT " + LIMIT,
                 (rs, n) -> new Suggestion(rs.getLong("id"), rs.getString("display_name"), rs.getString("picture_url"),
                         rs.getString("source"), rs.getInt("shared_friends")),
                 userId);

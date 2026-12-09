@@ -81,13 +81,14 @@ region so screen readers announce them.
 
 The page shows one **view** at a time, chosen by its path: **home** at `/` (the sign-in states
 above), and the views other components own: **friends** at `/friends` and **invitation** at
-`/join/<token>` (see the friends design), and **deeds** at `/deeds` (see the deeds design). The server answers each view's path with the same page;
+`/join/<token>` (see the friends design), **deeds** at `/deeds` (see the deeds design), and
+**groups** at `/groups` and **group** at `/groups/<id>` (see the groups design). The server answers each view's path with the same page;
 other paths outside `/api` are not pages and get the platform's not-found answer.
 
 Moving between views uses the History API: following a link inside the app changes the view and the
 address without reloading the page, and the browser's Back and Forward buttons move between views.
-The app name in the header links home. While signed in, the home view has **Deeds** and
-**Friends** links.
+The app name in the header links home. While signed in, the home view has **Deeds**, **Friends**
+and **Groups** links.
 
 ## Branding
 
