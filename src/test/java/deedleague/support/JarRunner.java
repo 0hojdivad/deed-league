@@ -21,7 +21,7 @@ public final class JarRunner implements AutoCloseable {
     /** Variables the application reads; removed from the child's environment unless a test sets them. */
     private static final List<String> APP_VARIABLES = List.of(
             "SPRING_DATASOURCE_URL", "SPRING_DATASOURCE_USERNAME", "SPRING_DATASOURCE_PASSWORD",
-            "FACEBOOK_CLIENT_ID", "FACEBOOK_CLIENT_SECRET", "SERVER_PORT",
+            "FACEBOOK_CLIENT_ID", "FACEBOOK_CLIENT_SECRET", "SERVER_PORT", "LINK_SECRET",
             "BRAND_NAME", "BRAND_TAGLINE", "BRAND_COLOUR_PRIMARY", "BRAND_COLOUR_SECONDARY", "BRAND_COLOUR_ACCENT",
             "BRAND_LOGO_URL");
 
@@ -69,7 +69,8 @@ public final class JarRunner implements AutoCloseable {
                 "SPRING_DATASOURCE_USERNAME", TestDatabase.USER,
                 "SPRING_DATASOURCE_PASSWORD", TestDatabase.PASSWORD,
                 "FACEBOOK_CLIENT_ID", AppTest.CLIENT_ID,
-                "FACEBOOK_CLIENT_SECRET", AppTest.CLIENT_SECRET);
+                "FACEBOOK_CLIENT_SECRET", AppTest.CLIENT_SECRET,
+                "LINK_SECRET", AppTest.LINK_SECRET);
     }
 
     public static int freePort() {

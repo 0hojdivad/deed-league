@@ -51,8 +51,12 @@ public final class FakeFacebook {
     private final Map<String, Person> personByToken = new ConcurrentHashMap<>();
     private final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
     private final java.util.Queue<Person> dialogApprovals = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final Map<String, List<String>> friendsById = new ConcurrentHashMap<>();
     private volatile boolean failTokens;
     private volatile boolean failMe;
+    private volatile boolean failFriends;
+    /** Friends per page of /me/friends, small so tests exercise paging. */
+    public static final int FRIENDS_PAGE_SIZE = 2;
 
     private FakeFacebook() {
         try {
@@ -101,6 +105,15 @@ public final class FakeFacebook {
         failMe = fail;
     }
 
+    /** The Facebook IDs {@code /me/friends} reports for the person with Facebook ID {@code id}. */
+    public void setFriends(String id, List<String> friendIds) {
+        friendsById.put(id, List.copyOf(friendIds));
+    }
+
+    public void failFriends(boolean fail) {
+        failFriends = fail;
+    }
+
     public List<Request> requests() {
         synchronized (requests) {
             return List.copyOf(requests);
@@ -139,6 +152,31 @@ public final class FakeFacebook {
             String token = tokenFor(code);
             personByToken.put(token, person);
             send(exchange, 200, "{\"access_token\":\"" + token + "\",\"token_type\":\"bearer\",\"expires_in\":5183944}");
+            return;
+        }
+        if (path.endsWith("/me/friends")) {
+            // Answers in pages of FRIENDS_PAGE_SIZE; paging.next carries the token, as Facebook's does.
+            Map<String, String> q = form(query == null ? "" : query);
+            String auth = exchange.getRequestHeaders().getFirst("Authorization");
+            String token = auth != null && auth.startsWith("Bearer ") ? auth.substring(7) : q.get("access_token");
+            Person person = token == null ? null : personByToken.get(token);
+            if (failFriends || person == null) {
+                send(exchange, 400, "{\"error\":{\"message\":\"Invalid OAuth access token\",\"type\":\"OAuthException\"}}");
+                return;
+            }
+            List<String> all = friendsById.getOrDefault(person.id(), List.of());
+            int from = Integer.parseInt(q.getOrDefault("after", "0"));
+            int to = Math.min(all.size(), from + FRIENDS_PAGE_SIZE);
+            StringBuilder sb = new StringBuilder("{\"data\":[");
+            for (int i = from; i < to; i++) {
+                sb.append(i > from ? "," : "").append("{\"id\":\"").append(all.get(i)).append("\",\"name\":\"Friend ").append(i).append("\"}");
+            }
+            sb.append("],\"summary\":{\"total_count\":").append(all.size()).append('}');
+            if (to < all.size()) {
+                sb.append(",\"paging\":{\"next\":\"").append(baseUrl()).append(path).append("?access_token=")
+                        .append(token).append("&after=").append(to).append("\"}");
+            }
+            send(exchange, 200, sb.append('}').toString());
             return;
         }
         if (path.endsWith("/me")) {

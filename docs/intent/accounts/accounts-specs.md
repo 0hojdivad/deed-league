@@ -11,8 +11,9 @@ ended. "A user record" means a row of the `users` table.
 - [x] **ACCT-SIGNIN-001**: When a browser requests `/oauth2/authorization/facebook`, the application shall redirect it to Facebook's OAuth login dialog, requesting the `public_profile` scope and no other scope.
 - [x] **ACCT-SIGNIN-002**: The application shall call Facebook's login dialog, token endpoint and Graph API `/me` endpoint at the Graph API version set in its packaged configuration.
 - [x] **ACCT-SIGNIN-003**: When Facebook redirects a browser to `/login/oauth2/code/facebook` with an authorization code, the application shall exchange the code for an access token and read `id`, `name` and `picture` from the Graph API `/me` endpoint.
-- [x] **ACCT-SIGNIN-004**: When a Facebook sign-in succeeds, the application shall sign the browser in as the user record for that Facebook ID and redirect it to `/`.
-- [x] **ACCT-SIGNIN-005**: If a Facebook sign-in is cancelled by the person, or fails at Facebook, at the code exchange or at the `/me` request, then the application shall redirect the browser to `/?signin=failed` without signing it in.
+- [x] **ACCT-SIGNIN-004**: When a Facebook sign-in succeeds, the application shall sign the browser in as the user record for that Facebook ID and redirect it to the return page kept for this sign-in (ACCT-SIGNIN-009), or to `/` when there is none.
+- [x] **ACCT-SIGNIN-005**: If a Facebook sign-in is cancelled by the person, or fails at Facebook, at the code exchange or at the `/me` request, then the application shall redirect the browser to the return page kept for this sign-in with `?signin=failed`, or to `/?signin=failed` when there is none, without signing it in.
+- [x] **ACCT-SIGNIN-009**: When a browser requests `/oauth2/authorization/facebook?return=<path>`, the application shall keep `<path>` as this sign-in's return page only if it is exactly `/join/` followed by 22 characters from `A`–`Z`, `a`–`z`, `0`–`9`, `-` and `_`, and keep no return page otherwise.
 - [x] **ACCT-SIGNIN-006**: The application shall not store a Facebook access token in the database or in a session.
 - [x] **ACCT-SIGNIN-007**: When a request for `/oauth2/authorization/facebook` arrives from Caddy (`127.0.0.1`) with `X-Forwarded-Proto: https` and `X-Forwarded-Host: deedleague.com`, the application shall send Facebook the redirect URI `https://deedleague.com/login/oauth2/code/facebook`.
 - [x] **ACCT-SIGNIN-008**: If `FACEBOOK_CLIENT_ID` or `FACEBOOK_CLIENT_SECRET` is not set, then the application shall fail at start-up with a message naming each missing variable.
@@ -42,7 +43,7 @@ ended. "A user record" means a row of the `users` table.
 ## API
 
 - [x] **ACCT-API-001**: When a signed-in request is made to `GET /api/me`, the application shall respond `200` with a JSON object whose only fields are the signed-in user record's `id`, `displayName` and `pictureUrl` (`null` when the record has no picture URL).
-- [x] **ACCT-API-002**: When a request that is not signed in, and that passes the CSRF check (ACCT-CSRF-001), is made to any endpoint under `/api` other than `/api/sign-out`, the application shall respond `401` with the body `{"error": "not_signed_in"}` and shall not redirect.
+- [x] **ACCT-API-002**: When a request that is not signed in, and that passes the CSRF check (ACCT-CSRF-001), is made to any endpoint under `/api` other than `/api/sign-out` and `GET /api/invitations/{token}`, the application shall respond `401` with the body `{"error": "not_signed_in"}` and shall not redirect.
 - [x] **ACCT-API-003**: When a signed-in request with a valid CSRF token is made to `POST /api/sign-out`, the application shall end the session, clear the session cookie and respond `204`.
 - [x] **ACCT-API-004**: When a request that is not signed in, with a valid CSRF token, is made to `POST /api/sign-out`, the application shall respond `204`.
 - [x] **ACCT-API-005**: When the application handles `POST /api/sign-out`, it shall make no request to Facebook.

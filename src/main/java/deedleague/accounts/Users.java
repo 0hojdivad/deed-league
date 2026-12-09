@@ -49,6 +49,11 @@ public class Users {
                 .stream().findFirst();
     }
 
+    /** The Facebook ID of a user record, if it exists. Never sent to the web client. */
+    public Optional<String> facebookId(long id) {
+        return jdbc.queryForList("SELECT facebook_id FROM users WHERE id = ?", String.class, id).stream().findFirst();
+    }
+
     public boolean exists(long id) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)", Boolean.class, id));
     }

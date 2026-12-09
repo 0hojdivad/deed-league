@@ -5,31 +5,101 @@ with friend balances, group leaderboards and achievements.
 
 ## Problem
 
-*(not yet specified)*
+Friends, partners and families do each other favours all the time, and most of it goes unnoticed or
+is remembered unevenly: each side recalls what they did more clearly than what they received.
+Keeping score informally ("you owe me one") is half the fun, but there is nowhere to keep that score
+that both sides trust.
 
 ## Approach
 
-*(not yet specified — the deed model, balances, leaderboards and achievements are still to be designed)*
+DeedLeague keeps an agreed, light-hearted score of good deeds between friends.
+
+### Friends
+
+People sign in with Facebook and make friends inside DeedLeague. Deeds are only ever between two
+friends. Friendships start in three ways:
+
+- **Invite links.** Everyone has a personal link to share (by WhatsApp, Messenger or text). A person
+  who opens it, signing up first if they are new, and accepts becomes the link owner's friend.
+- **Deed invitations.** A deed can be recorded with someone not yet on DeedLeague; its link invites
+  them to join, and accepting makes the two friends with the deed waiting for them.
+- **Suggestions and requests.** The app suggests people you may know: friends of your friends and,
+  if you choose to connect it, your Facebook friends who use DeedLeague. You send a friend request,
+  and the other person accepts.
+
+### Deeds
+
+A deed is something one person (the **doer**) did for another (the **recipient**), with a short
+description and a number of **points** from 1 to 100. The app offers a light-hearted guide to
+points, from "1 point: buying a coffee" to "100 points: donating a kidney".
+
+Either the doer or the recipient can record a deed. It counts only once **both agree**:
+
+- A new deed is **pending** with the other person, who can **confirm** it, **decline** it, or
+  **change its points**.
+- Changing the points sends the deed back to the creator as pending, to accept or decline the new
+  value. At any moment exactly one of the two is waiting to act.
+- The creator can **withdraw** a deed while it is pending with the other person.
+
+A deed's status (pending, confirmed, declined or withdrawn) is central: only confirmed deeds count
+towards balances, leaderboards and achievements.
+
+### Balances
+
+Between any two friends, the **balance** is the confirmed points each has earned as doer for the
+other, shown as who is ahead and by how much.
+
+### Groups
+
+A group is a named set of people with a leaderboard. People join by invitation, which they accept
+before joining:
+
+- any member can invite one of their DeedLeague friends;
+- the group's owner can share an **invite link**;
+- when several members are friends with someone who is not in the group, the app **suggests**
+  inviting them.
+
+Each group has a **type**. There are two:
+
+- **Friends**: an ordinary group, as described above.
+- **Spouse**: a group of exactly two people, for a couple. A person can be in one spouse group at a
+  time; it is joined only by a direct invitation between the two (no link, no suggestions). It leads
+  with the balance between the two rather than a leaderboard, has its own light-hearted points
+  guide, and keeps deeds between the couple out of other groups' leaderboards.
+
+### Achievements
+
+Achievements reward patterns of confirmed deeds, such as first deeds, streaks and milestones. Which
+achievements exist is decided in the achievements design.
 
 ## Target Users
 
-*(not yet specified)*
+Groups of friends, couples and families, mainly in the UK, who use Facebook and want a playful way to
+notice and reward the things they do for each other. They use DeedLeague on their phones.
 
 ## Goals
 
-*(not yet specified)*
+- Make everyday kindness between friends visible and fun to keep score of.
+- Keep every score agreed by both people it involves, so nobody can inflate it alone.
+- Give groups a friendly competition through leaderboards, and couples a running balance.
 
 ## Non-Goals
 
-- **Facebook friend import.** DeedLeague does not read a user's Facebook friend list. Friendships
-  are made inside DeedLeague, so the social graph never depends on Meta's `user_friends` App Review.
+- **Depending on Facebook for friendships.** Friendships are made and kept inside DeedLeague. The
+  Facebook friend list is an optional source of suggestions only, so the app works fully without
+  Meta's `user_friends` App Review or a person's consent to share their friends.
 - **Horizontal scale.** DeedLeague runs as a single application instance on a single server. It is
   sized for friends and groups, not for high traffic; scaling out is a future decision, not a design
   constraint today.
 
 ## Tenets
 
-*(not yet specified)*
+- **Agreement over convenience.** Anything that affects a score needs both people's agreement, even
+  when that costs an extra step.
+- **Playful over precise.** Points are a game, not an accounting ledger; wording and design keep it
+  light-hearted.
+- **Private by default.** A deed is visible only to the two people in it and to the groups that show
+  it, never publicly.
 
 ## System Design
 
@@ -59,7 +129,10 @@ Each component below has its own design doc and EARS specs under `docs/intent/<c
 | [Accounts and sign-in](intent/accounts/accounts-design.md) (`accounts`) | Facebook Login, the DeedLeague user record created on first sign-in, sessions and sign-out. |
 | [Web client](intent/web-client/web-client-design.md) (`web-client`) | The single-page app's shell: layout and navigation, branding from environment variables, and the visual style. |
 | Delivery pipeline (`delivery`) | GitHub Actions: building and testing on every push, and deploying the jar to the instance. |
-| Social features | Friends, deeds, balances, groups and leaderboards, and achievements. Decomposed into components once the Approach section defines the deed model. |
+| [Friends](intent/friends/friends-design.md) (`friends`) | Friendships, invite links and invitations (including the joining side of deed invitations), friend requests, suggestions, and connecting the Facebook friend list. |
+| Deeds (`deeds`) | Recording deeds, their statuses and the points negotiation, the points guide, and balances between friends. |
+| Groups (`groups`) | Group types (friends and spouse), membership, invitations and invite links, invitation suggestions, and leaderboards. |
+| Achievements (`achievements`) | Which achievements exist, how they are earned from confirmed deeds, and how they are shown. |
 
 ### Hosting
 
@@ -131,7 +204,10 @@ brief outage, which is acceptable at this scale. The SSH deploy key lives in Git
 ### Authentication
 
 Users sign in only with **Facebook Login**, requesting only the `public_profile` permission, which
-needs no Meta App Review. DeedLeague does not ask for or store email addresses. After the OAuth2 flow completes, the server issues its own session
+needs no Meta App Review. Separately and optionally, a signed-in person can let DeedLeague read their
+Facebook friends who also use the app (the `user_friends` permission), which is used only to suggest
+friends; it needs Meta App Review before people other than the Meta app's developers and testers can
+use it. DeedLeague does not ask for or store email addresses. After the OAuth2 flow completes, the server issues its own session
 cookie; the browser never holds Facebook tokens. Because the UI and API share one origin, the
 session cookie can be `HttpOnly`, `Secure` and `SameSite=Lax` without any CORS configuration.
 
@@ -152,7 +228,14 @@ and must be switched to Live mode. A person without a Facebook account cannot us
 | Local and test database | Embedded PostgreSQL 18 started by the build | Testcontainers with Docker; a native PostgreSQL installation | Real PostgreSQL at the production major version with nothing to install. Docker gives exact production images but needs Docker Desktop running on every development machine; a native installation is manual setup and leaves one shared, long-lived database for tests. |
 | UI hosting | Served by Spring Boot from the same origin as the API | S3 and CloudFront on a separate origin | One origin keeps the session cookie simple and needs no CORS; a separate CDN origin adds cost and cross-site cookie handling without benefit at this size. |
 | Sign-in | Facebook Login only | Email and password; several social providers | One provider keeps account handling small and suits an audience already on Facebook. People without Facebook are excluded. |
-| Friendships | Managed inside DeedLeague | Imported from Facebook via `user_friends` | `user_friends` needs Meta App Review and returns only friends who already use the app, so the friend graph would depend on Meta's approval. |
+| Friendships | Managed inside DeedLeague, with the Facebook friend list as an optional source of suggestions | Imported from Facebook via `user_friends`; no Facebook friend list at all | `user_friends` needs Meta App Review and returns only friends who already use the app, so friendships must not depend on it; as suggestions it still helps people find friends already here. |
+| Finding friends | Personal invite links, deed invitations, and suggestions (friends of friends, Facebook friends) | Searching all users by name | Without emails or a full friend list, links are how new people arrive; suggestions find people already here. Search would let anyone find anyone, against private by default, and Facebook names are not unique. |
+| Who records a deed | Either the doer or the recipient, and the other confirms | Only the doer, with the recipient confirming; only the recipient, as thanks, with no confirmation; anyone, with group members vouching | Either side can start, so neither forgetting nor modesty loses a deed, and confirmation means nobody scores alone. Recipient-only recording needs no confirmation but loses deeds the recipient forgets; open vouching invites inflation and makes friend balances secondary. |
+| Disagreeing about points | The other person may change the points, which sends the deed back to the creator | Accept or decline only; either side free to edit | Lets people settle on a value without starting again, while keeping the rule that both agree to what counts. |
+| Points range | 1 to 100, with a light-hearted guide | A small fixed scale (1 to 3); every deed worth 1 | A wide range lets a lift to the airport and a kidney differ, and the guide keeps values comparable between people. |
+| Who deeds can be with | Friends only | Anyone sharing a group | Deeds and balances stay between people who have chosen each other. |
+| Joining groups | Invitations from members to their friends, an owner's invite link, and suggestions from shared friendships | Request-and-approve; link only | Groups grow through real friendships, the link brings in people new to the app, and every invitation is accepted before joining. |
+| Group types | Friends and spouse, with special rules only for spouse groups | Free labels; more types (family, work) | Couples are the clearest case needing different rules; more types can be added when a real difference in behaviour appears. |
 
 ## Success Metrics
 
@@ -160,7 +243,22 @@ and must be switched to Live mode. A person without a Facebook account cannot us
 
 ## Open Questions
 
-*(none at present)*
+To be settled in the component designs:
+
+1. **Counter-offers (deeds).** When a deed comes back to its creator with changed points, can the
+   creator only accept or decline, or also change the points again?
+2. **Leaderboards (groups).** What a group leaderboard ranks: points earned as doer from all
+   confirmed deeds, or only deeds between members of that group; and over which periods (for
+   example, this month and all time).
+3. **Suggestions (groups).** How many members must be friends with someone before they are
+   suggested, who is asked, and whether a dismissed suggestion is hidden for everyone.
+4. **Group rules (groups).** Whether a group has a size limit, and what happens to ownership when
+   the owner leaves.
+5. **Spouse groups (groups).** Whether deeds between a couple are left out of other groups'
+   leaderboards entirely or only hidden from them, and whether a spouse group's history is kept or
+   hidden when the couple leaves it.
+6. **Editing and history (deeds).** Whether a confirmed deed can ever be changed or removed (for
+   example, when a friendship ends).
 
 ## References
 

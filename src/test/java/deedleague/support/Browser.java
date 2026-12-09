@@ -75,10 +75,22 @@ public final class Browser {
         return send("POST", path, "X-XSRF-TOKEN", token);
     }
 
+    /** Sends {@code method} with the CSRF header and, when {@code json} is not null, a JSON body. */
+    public Response sendWithCsrf(String method, String path, String json) {
+        String token = cookie("XSRF-TOKEN").orElseThrow(() -> new AssertionError("no XSRF-TOKEN cookie held"));
+        return json == null
+                ? send(method, path, "X-XSRF-TOKEN", token)
+                : sendBody(method, path, json, "X-XSRF-TOKEN", token, "Content-Type", "application/json");
+    }
+
     public Response send(String method, String path, String... headers) {
+        return sendBody(method, path, null, headers);
+    }
+
+    private Response sendBody(String method, String path, String body, String... headers) {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(path.startsWith("http") ? path : baseUrl + path))
                 .timeout(Duration.ofSeconds(30))
-                .method(method, HttpRequest.BodyPublishers.noBody());
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
         for (int i = 0; i + 1 < headers.length; i += 2) {
             b.header(headers[i], headers[i + 1]);
         }

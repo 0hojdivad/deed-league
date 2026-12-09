@@ -26,14 +26,15 @@ Three principles shape it:
 
 Sign-in uses Spring Security's OAuth2 client with Facebook as the only registration.
 
-1. The web client sends the browser to `/oauth2/authorization/facebook`.
+1. The web client sends the browser to `/oauth2/authorization/facebook`, optionally with
+   `?return=<path>` naming the page to come back to (see *Returning to an invitation*).
 2. The server redirects to Facebook's login dialog, asking for the `public_profile` permission only.
 3. Facebook redirects back to `/login/oauth2/code/facebook`. The server exchanges the code for an
    access token and reads `id`, `name` and `picture` from the Graph API `/me` endpoint.
 4. The server creates or updates the user record (see below), starts a new session for that user
-   and redirects to `/`.
+   and redirects to `/`, or to the return page.
 5. If the person cancels, or Facebook or the code exchange fails, the server redirects to
-   `/?signin=failed` and no session is created. A session the browser already had is left exactly
+   `/?signin=failed`, or to the return page with `?signin=failed`, and no session is created. A session the browser already had is left exactly
    as it was. The web client shows the message.
 
 The Facebook access token is used only within step 3 and is not stored.
@@ -41,6 +42,14 @@ The Facebook access token is used only within step 3 and is not stored.
 The Graph API version is pinned in the application's configuration rather than taken from Spring
 Security's built-in Facebook provider, whose version is long out of date. Upgrading it is a
 deliberate change.
+
+### Returning to an invitation
+
+A person who opens a friend's invitation link while signed out signs in from the invitation page
+and should land back on it (see the friends design). The only return page allowed is an invitation
+page: a path of exactly `/join/` followed by a 22-character base64url token. Any other `return`
+value is ignored and the person lands on `/`, so the parameter cannot send anyone to another site.
+The server keeps the accepted return path in the session while the person is at Facebook.
 
 ### Redirect URIs and the reverse proxy
 
@@ -53,6 +62,9 @@ The Meta app's valid OAuth redirect URIs are therefore:
 - `https://deedleague.com/login/oauth2/code/facebook` (production)
 - `http://localhost:8080/login/oauth2/code/facebook` (local development; Facebook allows
   `localhost` while the Meta app is in Development mode)
+- `https://deedleague.com/friends/facebook/callback` and
+  `http://localhost:8080/friends/facebook/callback`, for connecting Facebook friends (see the friends
+  design)
 
 ## The user record
 
@@ -114,7 +126,8 @@ All API endpoints are under `/api` and answer in JSON.
 Like every state-changing request, `/api/sign-out` needs a valid CSRF token (see below); without
 one it gets `403`, signed in or not.
 
-Every other `/api/**` request from someone not signed in gets `401` with the body
+`GET /api/invitations/{token}` (see the friends design) is also answered when not signed in, so an
+invitation page can show who sent it. Every other `/api/**` request from someone not signed in gets `401` with the body
 `{"error": "not_signed_in"}`, never a redirect, so the web client can decide what to show. Pages and
 static files are served to everyone; the web client decides what a signed-out visitor sees.
 
@@ -155,7 +168,7 @@ start-up with a message naming the missing variable.
 | Profile pictures | Store Facebook's picture URL, refreshed at each sign-in, initials when it fails | Downloading and storing the image; no pictures | Facebook's URLs expire, but refreshing at sign-in keeps active users' pictures working with no image storage. Storing images would need file storage the stack does not have. |
 | Unauthenticated API requests | `401` with a JSON error | Redirect to Facebook | A redirect is meaningless to a `fetch` call; a `401` lets the single-page app show its own sign-in screen. |
 | CSRF protection | Spring Security's cookie CSRF token on state-changing `/api` requests | Relying on `SameSite=Lax` alone | `SameSite=Lax` blocks most cross-site posts, but not those from same-site subdomains or older browsers; the token closes the gap at little cost. |
-| Page after sign-in | Always `/` | Returning to the page the person started from | The single-page app has no deep links yet; carrying the starting URL through the Facebook round trip adds an open-redirect risk to guard against for no current benefit. |
+| Page after sign-in | `/`, or the invitation page sign-in started from | Always `/`; returning to any page the person started from | Someone opening an invitation must land back on it to accept it. Allowing only invitation paths keeps the return from becoming an open redirect; other pages have no need yet. |
 | Removing DeedLeague in Facebook | Not handled; the session runs until it expires | Handling Facebook's deauthorize callback to end sessions | The callback needs a signed-request endpoint, and the person has already chosen to leave; their DeedLeague data is not shared further by an open session. |
 | Graph API version | Pinned in configuration | Spring Security's built-in Facebook provider settings | The built-in settings point at a long-retired Graph API version, which Facebook silently upgrades; pinning makes the version visible and its upgrades deliberate. |
 
