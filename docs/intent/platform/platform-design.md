@@ -69,6 +69,10 @@ starts an embedded PostgreSQL 18 (the `io.zonky.test` embedded-postgres binaries
 it. Its data lives in `.data/postgres` at the repository root, which Git ignores, so local data and
 sessions survive restarts. Deleting the directory starts afresh.
 
+Development-only code, such as the embedded database and the development sign-in (see the accounts
+design), lives in the `dev` source set: `bootRun` adds it to the classpath, and the built jar never
+contains it.
+
 The embedded database listens on a free port chosen at start-up, and the application logs its JDBC
 URL so a developer can connect with a database tool.
 

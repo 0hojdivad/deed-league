@@ -610,12 +610,27 @@ const FIELD_NAMES = {
 };
 
 // ---------------------------------------------------------------------------------------------
+// The development sign-in link
+
+/**
+ * Where the development sign-in is, when the server offers it (only under bootRun, to the machine
+ * itself): the content of its tag. The address is never written here, so the jar holds no part of it.
+ */
+// @spec ACCT-DEV-011
+const DEV_SIGN_IN = document.querySelector('meta[name="deedleague-dev-sign-in"]')?.getAttribute('content') || null;
+
+if (DEV_SIGN_IN !== null) {
+  $('dev-sign-in-link').href = DEV_SIGN_IN;
+  $('dev-sign-in-link').hidden = false;
+}
+
+// ---------------------------------------------------------------------------------------------
 // The invitation view
 
 let invitation = null;
 
-const INVITATION_PARTS = ['invitation-details', 'invitation-sign-in', 'invitation-actions', 'invitation-done',
-  'invitation-own', 'invitation-friends', 'invitation-gone', 'deed-description', 'inviter-picture'];
+const INVITATION_PARTS = ['invitation-details', 'invitation-sign-in', 'invitation-dev-sign-in', 'invitation-actions',
+  'invitation-done', 'invitation-own', 'invitation-friends', 'invitation-gone', 'deed-description', 'inviter-picture'];
 
 /** The token in the address, as typed (the browser keeps the path URL-encoded). */
 function invitationToken() {
@@ -670,6 +685,10 @@ async function showInvitation() {
 
   if (me === null) {
     $('invitation-sign-in').href = '/oauth2/authorization/facebook?return=' + encodeURIComponent(location.pathname);
+    if (DEV_SIGN_IN !== null) {
+      $('invitation-dev-sign-in').href = DEV_SIGN_IN + '?return=' + encodeURIComponent(location.pathname);
+      parts.push('invitation-dev-sign-in');
+    }
     showParts(...parts, 'invitation-sign-in');
   } else if (me.id === inviter.id) {
     showParts(...parts, 'invitation-own');

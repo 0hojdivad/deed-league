@@ -83,6 +83,17 @@ public final class Browser {
                 : sendBody(method, path, json, "X-XSRF-TOKEN", token, "Content-Type", "application/json");
     }
 
+    /** POSTs an HTML form: {@code fields} URL-encoded, in order, as {@code application/x-www-form-urlencoded}. */
+    public Response postForm(String path, Map<String, String> fields, String... headers) {
+        List<String> pairs = new ArrayList<>();
+        fields.forEach((k, v) -> pairs.add(java.net.URLEncoder.encode(k, java.nio.charset.StandardCharsets.UTF_8) + "="
+                + java.net.URLEncoder.encode(v, java.nio.charset.StandardCharsets.UTF_8)));
+        String[] all = java.util.Arrays.copyOf(headers, headers.length + 2);
+        all[headers.length] = "Content-Type";
+        all[headers.length + 1] = "application/x-www-form-urlencoded";
+        return sendBody("POST", path, String.join("&", pairs), all);
+    }
+
     public Response send(String method, String path, String... headers) {
         return sendBody(method, path, null, headers);
     }

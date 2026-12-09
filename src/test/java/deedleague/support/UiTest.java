@@ -60,7 +60,10 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
  *       {@code .points-input}, {@code .save-points} and a {@code .points-guide} in the item),
  *       {@code .agree}, {@code .refuse}, {@code .withdraw}, {@code .ask-remove},
  *       {@code .cancel-removal}, and for invitee deeds {@code .invite-link} text with
- *       {@code .share-link} and {@code .copy-link}.</li>
+ *       {@code .share-link} and {@code .copy-link};</li>
+ *   <li>development sign-in links (shown only while the page carries the development sign-in tag):
+ *       {@code #dev-sign-in-link} (a) in the signed-out state, {@code #invitation-dev-sign-in} (a) in
+ *       the invitation view.</li>
  * </ul>
  * Profile pictures in these tests live on {@code https://pictures.test/}, which tests route.
  */

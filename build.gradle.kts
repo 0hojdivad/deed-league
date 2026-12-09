@@ -16,8 +16,8 @@ repositories {
 }
 
 // The `dev` source set holds what `./gradlew bootRun` needs on top of the application: the embedded
-// PostgreSQL for local development. It is never packaged into the jar.
-// @spec PLAT-BUILD-002
+// PostgreSQL for local development and the development sign-in. It is never packaged into the jar.
+// @spec PLAT-BUILD-002, ACCT-DEV-001
 val dev: SourceSet by sourceSets.creating
 
 dependencies {
@@ -40,6 +40,11 @@ dependencies {
     "devImplementation"(platform(postgresBinaries))
     "devImplementation"(embeddedPostgres)
     "devImplementation"("org.springframework.boot:spring-boot")
+    // The development sign-in (ACCT-DEV) builds on the application's own classes and starters.
+    "devImplementation"(sourceSets.main.get().output)
+    "devImplementation"("org.springframework.boot:spring-boot-starter-webmvc")
+    "devImplementation"("org.springframework.boot:spring-boot-starter-security-oauth2-client")
+    "devImplementation"("org.springframework.boot:spring-boot-starter-jdbc")
     testImplementation(platform(postgresBinaries))
     testImplementation(embeddedPostgres)
 
@@ -77,6 +82,10 @@ tasks.withType<Test>().configureEach {
     // The jar tests inspect and run the built application jar.
     dependsOn(tasks.bootJar)
     systemProperty("deedleague.jar", tasks.bootJar.get().archiveFile.get().asFile.absolutePath)
+    // The development sign-in tests start the application with the dev source set's registration
+    // (ACCT-DEV-002), which the shared test contexts must not load (PLAT-DB-010).
+    dependsOn(tasks.named("processDevResources"))
+    systemProperty("deedleague.dev-resources", dev.output.resourcesDir!!.absolutePath)
     // Tests never read a developer's .env file (PLAT-CONF-006).
     systemProperty("deedleague.dotenv.enabled", "false")
     // Playwright uses the installed Chrome and must never download browsers.

@@ -15,7 +15,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-/** Starts the built application jar in a separate JVM, as production does. */
+/**
+ * Starts the application in a separate JVM: the built jar, as production does, or the classes with
+ * the {@code dev} source set, as {@code ./gradlew bootRun} does.
+ */
 public final class JarRunner implements AutoCloseable {
 
     /** Variables the application reads; removed from the child's environment unless a test sets them. */
@@ -60,6 +63,44 @@ public final class JarRunner implements AutoCloseable {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Starts the application from the test classpath plus the {@code dev} source set's resources (so
+     * its Spring registration applies), in {@code workingDirectory}, as {@code ./gradlew bootRun}
+     * does. {@code env} is the child's complete set of application variables; {@code systemProperties}
+     * are passed as {@code -D} options. The child never reads a {@code .env} file.
+     */
+    public static JarRunner startDevelopment(Path workingDirectory, Map<String, String> env, Map<String, String> systemProperties) {
+        try {
+            String devResources = System.getProperty("deedleague.dev-resources");
+            assertTrue(devResources != null, "system property deedleague.dev-resources is not set (run the tests through Gradle)");
+            String javaCommand = ProcessHandle.current().info().command().orElse("java");
+            Path log = Files.createTempFile("deedleague-dev", ".log");
+            log.toFile().deleteOnExit();
+            List<String> command = new java.util.ArrayList<>(List.of(javaCommand, "-cp",
+                    System.getProperty("java.class.path") + java.io.File.pathSeparator + devResources,
+                    "-Ddeedleague.dotenv.enabled=false"));
+            systemProperties.forEach((k, v) -> command.add("-D" + k + "=" + v));
+            command.add("deedleague.DeedLeagueApplication");
+            ProcessBuilder pb = new ProcessBuilder(command)
+                    .directory(workingDirectory.toFile())
+                    .redirectErrorStream(true)
+                    .redirectOutput(log.toFile());
+            Map<String, String> e = pb.environment();
+            APP_VARIABLES.forEach(e::remove);
+            e.putAll(env);
+            return new JarRunner(pb.start(), log);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** The JDBC URL of the local development database the application logged at start-up. */
+    public String localDatabaseUrl() {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Local development database \\(.*\\): (jdbc:\\S+)").matcher(output());
+        assertTrue(m.find(), "the application did not start the local development database:\n" + output());
+        return m.group(1);
     }
 
     /** The common environment for a jar that should start: test database and Facebook credentials. */
@@ -121,6 +162,24 @@ public final class JarRunner implements AutoCloseable {
         fail("application did not serve HTTP on port " + port + " within " + timeout + ":\n" + output());
     }
 
+    /** Kills the PostgreSQL server (and its workers) still holding {@code dataDirectory}, if any. */
+    public static void stopLeftoverPostgres(Path dataDirectory) {
+        Path lock = dataDirectory.resolve("postmaster.pid");
+        try {
+            if (!Files.isRegularFile(lock)) {
+                return;
+            }
+            long pid = Long.parseLong(Files.readAllLines(lock, StandardCharsets.UTF_8).get(0).strip());
+            ProcessHandle.of(pid).ifPresent(h -> {
+                h.descendants().forEach(ProcessHandle::destroyForcibly);
+                h.destroyForcibly();
+                h.onExit().orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();
+            });
+        } catch (IOException | RuntimeException e) {
+            // best effort: the test's temporary directory may then be left behind
+        }
+    }
+
     public static boolean answers(int port) {
         try {
             HttpURLConnection c = (HttpURLConnection) URI.create("http://localhost:" + port + "/api/me").toURL().openConnection();
@@ -135,6 +194,8 @@ public final class JarRunner implements AutoCloseable {
 
     @Override
     public void close() {
+        // On Windows, destroy() skips shutdown hooks; a local database it leaves running is stopped
+        // with stopLeftoverPostgres.
         process.destroy();
         try {
             if (!process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)) {

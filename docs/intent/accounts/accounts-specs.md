@@ -54,3 +54,24 @@ ended. "A user record" means a row of the `users` table.
 
 - [x] **ACCT-CSRF-001**: If a `POST`, `PUT`, `PATCH` or `DELETE` request under `/api` lacks an `X-XSRF-TOKEN` header matching its `XSRF-TOKEN` cookie, then the application shall respond `403`, whether or not the request is signed in.
 - [x] **ACCT-CSRF-002**: When the application responds to `GET /api/me`, whether or not the request is signed in, it shall set an `XSRF-TOKEN` cookie that scripts can read.
+
+## Development sign-in
+
+"Development" means the application run with `./gradlew bootRun`, with the `dev` source set on its
+classpath. The development sign-in is **offered** when its code is present and this run started the
+embedded local database (no database URL was configured). A request is **local** when its address,
+as the application sees it after the forwarded headers it trusts, is `127.0.0.1` or `::1`. A
+**made-up person** is a user record whose Facebook ID starts with `dev:`; their **name** is their
+display name without its ` (test)` ending.
+
+- [x] **ACCT-DEV-001**: The application's built jar shall contain no part of the development sign-in.
+- [x] **ACCT-DEV-002**: While the development sign-in is offered, the application shall serve the development sign-in page to local requests at `GET /dev/sign-in`.
+- [x] **ACCT-DEV-003**: While running in development with a database URL configured (by `SPRING_DATASOURCE_URL` or any other means), the application shall not offer the development sign-in: `/dev/sign-in` shall answer `404` and the page shall carry no development sign-in tag.
+- [x] **ACCT-DEV-004**: If a request for `/dev/sign-in` (or any path under it) is not local, then the application shall respond `404`, including when it carries `X-Forwarded-For: 127.0.0.1` from another address.
+- [x] **ACCT-DEV-005**: The development sign-in page shall show a name field with **Sign in**, a button for each made-up person in the database in alphabetical order of name ignoring letter case, each posting that name and never a Facebook ID, and **Remove all test people**, with every name HTML-escaped.
+- [x] **ACCT-DEV-006**: When the development sign-in form is posted with a valid CSRF token and a name that, after trimming, removing one trailing `(test)` in any letter case and trimming again, has 1 to 60 characters and no line break or other control character, the application shall create or reuse the made-up person whose Facebook ID is `dev:` followed by that name in lower case (locale-independent), set their display name to that name followed by ` (test)`, their picture to none and their `last_signed_in_at` to now, sign the browser in as them with a new session ID, and redirect to `/`.
+- [x] **ACCT-DEV-007**: If the development sign-in form is posted with a name that is not accepted, or without a valid CSRF token, then the application shall sign no one in and show the page again with the message "Please enter a name of 1 to 60 characters." (for a bad name) or respond `403` (for the CSRF token).
+- [x] **ACCT-DEV-008**: When the development sign-in page is opened with `?return=<path>` and the person signs in, the application shall redirect to that path if it is an invitation page (exactly `/join/` followed by 22 base64url characters), and to `/` otherwise.
+- [x] **ACCT-DEV-009**: When **Remove all test people** is posted with a valid CSRF token, the application shall, in one transaction, delete every made-up person and every deed, friendship, friend request, invitation (and every invitation for a deleted deed), suggestion dismissal, friend removal, Facebook match and session (by its principal) that involves one, leave every other user and everything involving only other users unchanged, and show the page again with the message "Removed N test people."
+- [x] **ACCT-DEV-010**: While the development sign-in is offered, the application shall add, to local requests only, `<meta name="deedleague-dev-sign-in" content="/dev/sign-in">` to the served page.
+- [x] **ACCT-DEV-011**: While the served page carries the development sign-in tag, the page shall show a **Sign in as a test person** link under **Sign in with Facebook** on the signed-out view and on the invitation page, keeping the invitation page as the `return` path.
