@@ -552,4 +552,91 @@ class DevSignInTest {
         Collections.sort(ids, Comparator.naturalOrder());
         return ids;
     }
+
+    // ---- ACCT-DEV-009: groups ----
+
+    static long createGroup(Person owner, String name) {
+        Browser.Response r = owner.http().sendWithCsrf("POST", "/api/groups", "{\"name\":\"" + name + "\"}");
+        assertEquals(201, r.status(), r.body());
+        return Json.id(Json.object(r.body()).get("id"));
+    }
+
+    static String groupLink(Person owner, long groupId) {
+        Browser.Response r = owner.http().get("/api/groups/" + groupId + "/invite-link");
+        assertEquals(200, r.status(), r.body());
+        return (String) Json.object(r.body()).get("url");
+    }
+
+    static long groupCount(long groupId) {
+        return count("SELECT count(*) FROM groups WHERE id = ?", groupId);
+    }
+
+    static List<Long> members(long groupId) {
+        return rows("SELECT user_id FROM group_members WHERE group_id = ? ORDER BY user_id", groupId).stream()
+                .map(r -> ((Number) r.get("user_id")).longValue()).toList();
+    }
+
+    // @spec ACCT-DEV-009
+    @Test
+    void removingClearsTestPeoplesGroups() {
+        String s = unique();
+        Person r1 = realPerson("Group Real One " + s);
+        Person r2 = realPerson("Group Real Two " + s);
+        Person r3 = realPerson("Group Real Three " + s);
+        Person t1 = testPerson("Gail " + s);
+        Person t2 = testPerson("Gus " + s);
+
+        // Owned by a test person: R2 joins before R1, so R2 takes over.
+        long owned = createGroup(t1, "Test owned " + s);
+        accept(r2, groupLink(t1, owned));
+        accept(r1, groupLink(t1, owned));
+        // Only test people: deleted, with its link.
+        long testOnly = createGroup(t2, "Test only " + s);
+        String testOnlyLink = groupLink(t2, testOnly);
+        accept(t1, testOnlyLink);
+        // Real people only, with traces of a test person: a removal and a dismissed suggestion.
+        long real = createGroup(r1, "Real only " + s);
+        accept(r3, groupLink(r1, real));
+        accept(t2, inviteLink(r1));
+        Browser.Response inv = r1.http().sendWithCsrf("POST", "/api/groups/" + real + "/invitations", "{\"userId\":" + t2.id() + "}");
+        assertEquals(201, inv.status(), inv.body());
+        ok(t2.http().sendWithCsrf("POST", "/api/group-invitations/" + Json.id(Json.object(inv.body()).get("id")) + "/accept", null));
+        ok(r1.http().sendWithCsrf("DELETE", "/api/groups/" + real + "/members/" + t2.id(), null));
+        ok(r1.http().sendWithCsrf("POST", "/api/groups/" + real + "/suggestions/" + t1.id() + "/dismiss", null));
+        // A spouse group of a test person and a real one, and a pending proposal from a real person to a test one.
+        accept(r3, inviteLink(t2));
+        Browser.Response proposal = t2.http().sendWithCsrf("POST", "/api/spouse-proposals", "{\"friendId\":" + r3.id() + "}");
+        assertEquals(201, proposal.status(), proposal.body());
+        ok(r3.http().sendWithCsrf("POST", "/api/spouse-proposals/" + Json.id(Json.object(proposal.body()).get("id")) + "/accept", null));
+        ok(r1.http().sendWithCsrf("POST", "/api/spouse-proposals", "{\"friendId\":" + t1.id() + "}"));
+        // A pending group invitation from a test person to a real one.
+        accept(r3, inviteLink(t1));
+        ok(t1.http().sendWithCsrf("POST", "/api/groups/" + owned + "/invitations", "{\"userId\":" + r3.id() + "}"));
+
+        assertEquals(1, count("SELECT count(*) FROM group_removals WHERE user_id = ?", t2.id()), "set-up: no group removal");
+        assertEquals(1, count("SELECT count(*) FROM group_members WHERE user_id = ? AND spouse", r3.id()), "set-up: no spouse group");
+
+        Browser.Response r = remove(local());
+        assertEquals(200, r.status(), r.body());
+
+        assertEquals(1, groupCount(owned), "a group with real members was deleted");
+        assertEquals(r2.id(), ((Number) rows("SELECT owner_id FROM groups WHERE id = ?", owned).get(0).get("owner_id")).longValue(),
+                "the earliest-joined real member did not take over");
+        assertEquals(List.of(r1.id(), r2.id()).stream().sorted().toList(), members(owned));
+        assertEquals(0, groupCount(testOnly), "a group of only test people was kept");
+        assertEquals(410, r1.http().get("/api/invitations/" + token(testOnlyLink)).status(), "the deleted group's link still works");
+        assertEquals(1, groupCount(real));
+        assertEquals(List.of(r1.id(), r3.id()).stream().sorted().toList(), members(real));
+        assertEquals(0, count("SELECT count(*) FROM group_members WHERE user_id = ? AND spouse", r3.id()), "the spouse group did not end");
+        assertNull(Json.object(r3.http().get("/api/spouse").body()).get("partner"));
+        String dev = "SELECT id FROM users WHERE facebook_id LIKE 'dev:%'";
+        assertEquals(0, count("SELECT count(*) FROM group_invitations WHERE inviter_id IN (" + dev + ") OR invited_id IN (" + dev + ")"));
+        assertEquals(0, count("SELECT count(*) FROM group_removals WHERE user_id IN (" + dev + ")"));
+        assertEquals(0, count("SELECT count(*) FROM group_dismissed_suggestions WHERE user_id IN (" + dev + ") OR dismissed_id IN (" + dev + ")"));
+        assertEquals(0, count("SELECT count(*) FROM spouse_proposals WHERE proposer_id IN (" + dev + ") OR partner_id IN (" + dev + ")"));
+        assertEquals(0, count("SELECT count(*) FROM group_invitations WHERE invited_id = ?", r3.id()));
+        assertEquals(0, count("SELECT count(*) FROM spouse_proposals WHERE proposer_id = ?", r1.id()));
+        assertEquals(0, count("SELECT count(*) FROM group_dismissed_suggestions WHERE user_id = ?", r1.id()));
+        assertEquals(0, count("SELECT count(*) FROM group_removals WHERE group_id = ?", real));
+    }
 }

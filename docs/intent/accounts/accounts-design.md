@@ -84,8 +84,12 @@ instead.
 - **Clearing them.** Made-up people are kept in the local database across restarts, with everything
   they did. **Remove all test people** on the page deletes every made-up person and everything that
   involves them: deeds (including deeds between them and real people), friendships, friend requests,
-  invitations they made or used, suggestions, dismissals, removals, Facebook matches and their
-  sessions. A real person's deed invitation that a made-up person accepted goes with its deed; a
+  invitations they made or used, suggestions, dismissals, removals, Facebook matches, their sessions,
+  and their part in groups. A spouse group with a made-up person in it ends; a friends group left with
+  only made-up people is deleted, with its link; one that keeps a real member loses the made-up ones,
+  and if a made-up person owned it, it passes to the earliest-joined remaining real member, as when
+  an owner leaves. Their group invitations, removals, dismissed group suggestions and spouse proposals go
+  too. A real person's deed invitation that a made-up person accepted goes with its deed; a
   real person's personal link stays, since accepting one is not recorded on the link. The deletion
   runs in one transaction, so it removes everything or nothing. Real people and everything only
   between real people are left as they were. The page
@@ -100,8 +104,62 @@ instead.
   from the machine itself; without it (in the jar, or from another device), the link never appears.
 
 Made-up people are otherwise ordinary users in the local database: they can be friends, record
-deeds and accept invitations. Facebook friends cannot be connected for them, since they have no
-Facebook account.
+deeds, accept invitations and join groups. Facebook friends cannot be connected for them, since they
+have no Facebook account.
+
+#### Sample data
+
+So there is something to look at straight away, the development sign-in starts with a **sample
+set** of made-up people, friendships, groups and deeds. Whenever the application starts with the
+development sign-in offered and the local database holds no made-up people, it creates the set, in
+one transaction, before it starts answering requests. If creating it fails, the application logs an
+error saying so and starts anyway, without the set: a broken sample must never stop development. So the first run has it, and **Remove all test people** followed by a restart brings
+a fresh copy; while any made-up person exists, including one the developer made, nothing is added.
+
+The set is made directly in the database, as the people would have left it, and uses the same
+records as the app (no separate kind of data):
+
+- **People:** Alex, Sam, Jo, Priya and Tom, each a made-up person as if signed in by that name
+  ("Alex (test)" and so on).
+- **Friendships:** Alex with each of the others, Sam–Jo, Jo–Priya and Priya–Tom. Sam and Priya are
+  not friends but share Alex and Jo, so each is suggested to the other.
+- **Spouse group:** Alex and Sam.
+- **Friends groups:** *Five-a-side*, owned by Alex, with Jo, Priya and Tom; and *Book Club*, owned by
+  Jo, with Sam and Priya; members joined in the order listed. Alex has invited Sam to *Five-a-side*,
+  still pending. Neither group has a link until its owner asks for one.
+- **Friend request:** Tom has asked Sam to be friends, still pending, so Sam sees an incoming
+  request.
+- **Deeds,** each dated a number of days before the day the set is made, so every date range on the
+  dashboard and leaderboards shows something different:
+
+| Doer → recipient | What | Points | Days ago | State |
+|---|---|---|---|---|
+| Alex → Sam | Breakfast in bed | 30 | 2 | confirmed, a couple's deed |
+| Sam → Alex | Took the bins out without being asked | 5 | 1 | confirmed, a couple's deed |
+| Sam → Alex | Planned a surprise date night | 75 | 20 | confirmed, a couple's deed |
+| Alex → Sam | Assembled the flat-pack wardrobe | 50 | 60 | confirmed, a couple's deed |
+| Alex → Jo | A lift to the airport | 30 | 4 | confirmed |
+| Jo → Alex | Lent a phone charger for the day | 5 | 10 | confirmed |
+| Priya → Alex | Picked up shopping | 10 | 3 | confirmed |
+| Tom → Alex | Helped move house | 50 | 150 | confirmed |
+| Alex → Tom | Cooked dinner | 20 | 40 | confirmed |
+| Alex → Priya | Helped with a CV | 30 | 70 | confirmed |
+| Jo → Priya | Bought a coffee | 1 | 0 | confirmed |
+| Priya → Jo | Watered the plants for a week | 20 | 25 | confirmed |
+| Priya → Tom | Looked after the pets for a week | 75 | 90 | confirmed |
+| Tom → Priya | Fixed a flat tyre | 20 | 6 | confirmed |
+| Sam → Jo | Lent a ladder | 5 | 12 | confirmed |
+| Jo → Sam | Cooked dinner | 20 | 200 | confirmed |
+| Tom → Priya | Washed the car | 10 | 15 | confirmed, Priya has asked to remove it |
+| Tom → Alex | Remembered a birthday | 100 | 8 | declined by Alex |
+| Jo → Alex | Fed the cat at the weekend | 10 | 1 | pending, recorded by Jo, waiting on Alex |
+| Alex → Sam | Did the washing-up when it was their turn | 10 | 0 | pending, recorded by Alex, waiting on Sam |
+
+Each deed is recorded by its doer and answered by its recipient, except Jo lending Alex a phone
+charger, which Alex recorded as thanks and Jo confirmed, so both ways of recording appear. The
+couple's deeds are marked as couple's deeds, as if confirmed while Alex and Sam were a couple. Every
+deed was recorded, last changed and answered at noon UTC on the day it happened, so the deeds history
+lists them by day.
 
 ### Redirect URIs and the reverse proxy
 
@@ -222,6 +280,7 @@ start-up with a message naming the missing variable.
 | CSRF protection | Spring Security's cookie CSRF token on state-changing `/api` requests | Relying on `SameSite=Lax` alone | `SameSite=Lax` blocks most cross-site posts, but not those from same-site subdomains or older browsers; the token closes the gap at little cost. |
 | Marking made-up people | " (test)" added to their display name | A new field in every user object the API returns | Marks them everywhere their name appears, without changing the API or the web client. |
 | Trying features with several people locally | A development-only sign-in as made-up people | A Facebook test or tester account per person; a fake Facebook in development | Each extra Facebook account needs Meta app roles and accepting invitations; a fake Facebook would mean pointing development at different Facebook URLs. Keeping it in the `dev` source set, and loopback-only, means it cannot reach production. |
+| Development sample data | Made at start-up whenever the local database has no made-up people, dated relative to that day | Made once, with a brand-new local database; a button on the development sign-in page; fixed dates | Something to look at from the first run, and a fresh copy after removing test people and restarting, while never adding to people the developer made. Relative dates keep every date range showing something; fixed dates would drift out of the recent ranges. |
 | Page after sign-in | `/`, or the invitation page sign-in started from | Always `/`; returning to any page the person started from | Someone opening an invitation must land back on it to accept it. Allowing only invitation paths keeps the return from becoming an open redirect; other pages have no need yet. |
 | Removing DeedLeague in Facebook | Not handled; the session runs until it expires | Handling Facebook's deauthorize callback to end sessions | The callback needs a signed-request endpoint, and the person has already chosen to leave; their DeedLeague data is not shared further by an open session. |
 | Graph API version | Pinned in configuration | Spring Security's built-in Facebook provider settings | The built-in settings point at a long-retired Graph API version, which Facebook silently upgrades; pinning makes the version visible and its upgrades deliberate. |

@@ -42,6 +42,13 @@ public class DevSignInConfiguration {
         return new TestPeople(jdbc, transactions);
     }
 
+    /** Creates the sample set before the web server starts, when there are no made-up people. */
+    // @spec ACCT-DEV-012
+    @Bean
+    SampleData sampleData(JdbcTemplate jdbc, TransactionTemplate transactions) {
+        return new SampleData(jdbc, transactions);
+    }
+
     @Bean
     RouterFunction<ServerResponse> devSignInRoutes(Users users, TestPeople people) {
         return new DevSignInPage(users, people).routes();
