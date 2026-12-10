@@ -1,7 +1,8 @@
 // The web client's script. Designs: docs/intent/web-client/web-client-design.md and
 // docs/intent/friends/friends-design.md (the friends and invitation views) and
 // docs/intent/deeds/deeds-design.md (the deeds view and balances) and
-// docs/intent/groups/groups-design.md (the groups and group views, group links, the spouse guide).
+// docs/intent/groups/groups-design.md (the groups and group views, group links, the spouse guide) and
+// docs/intent/dashboard/dashboard-design.md (the dashboard on the signed-in home view).
 //
 // The page asks the server who is signed in (GET /api/me) and shows the view for its path: home at
 // "/", deeds at "/deeds", friends at "/friends", groups at "/groups", a group at "/groups/<id>", and
@@ -124,6 +125,7 @@ function render(answer) {
   } else {
     showPerson(answer.me);
     show('signed-in');
+    showDashboard(true);
   }
 }
 
@@ -1005,6 +1007,208 @@ async function saveGroupName() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The dashboard (docs/intent/dashboard/dashboard-design.md)
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const DASH_DAYS = { all: null, year: 364, month: 29, week: 6 };
+const ANIMATION_MS = 800;
+
+/** The range chosen on the dashboard, and a counter so a slow answer never overwrites a newer one. */
+let dashRange = 'all';
+let dashRequest = 0;
+
+function svg(tag, attributes) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attributes || {})) {
+    e.setAttribute(k, String(v));
+  }
+  return e;
+}
+
+/** Whether the browser asks for reduced motion, in which case charts appear at once. */
+// @spec DASH-UI-012
+function reducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function animate(element, keyframes) {
+  if (!reducedMotion()) {
+    element.animate(keyframes, { duration: ANIMATION_MS, easing: 'ease-out' });
+  }
+}
+
+/** Two figures' shares of a ring out of 100, rounded to two places. */
+function shares(a, b) {
+  const total = a + b;
+  if (total === 0) {
+    return [0, 0];
+  }
+  const first = Math.round((a / total) * 10000) / 100;
+  return [first, Math.round((100 - first) * 100) / 100];
+}
+
+/**
+ * Draws a donut in {@code figure}: a ring split into a first arc (the brand's secondary colour) and a
+ * second arc (its accent colour) in proportion, a label in the middle, and a text alternative.
+ */
+// @spec DASH-UI-004, DASH-UI-005, DASH-UI-006, DASH-UI-011, DASH-UI-012, DASH-UI-016
+function drawDonut(figure, first, second, label, alternative) {
+  for (const old of figure.querySelectorAll('svg, .donut-label')) {
+    old.remove();
+  }
+  const [a, b] = shares(first, second);
+  const ring = svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': alternative });
+  const circle = (className, share, offset) => svg('circle', {
+    class: className, cx: 60, cy: 60, r: 48, fill: 'none', 'stroke-width': 16, pathLength: 100,
+    'stroke-dasharray': `${share} ${100 - share}`, 'stroke-dashoffset': offset, transform: 'rotate(-90 60 60)',
+  });
+  const track = svg('circle', { class: 'track', cx: 60, cy: 60, r: 48, fill: 'none', 'stroke-width': 16 });
+  const given = circle('given', a, 0);
+  const received = circle('received', b, -a);
+  ring.append(track, given, received);
+  const middle = element('span', 'donut-label', first + second === 0 ? 'No deeds yet' : label);
+  figure.prepend(ring, middle);
+  animate(given, [{ strokeDasharray: '0 100' }, { strokeDasharray: `${a} ${100 - a}` }]);
+  animate(received, [{ strokeDasharray: '0 100', strokeDashoffset: '0' },
+    { strokeDasharray: `${b} ${100 - b}`, strokeDashoffset: String(-a) }]);
+}
+
+/** Whole days from one YYYY-MM-DD day to another. */
+function daysBetween(from, to) {
+  const [y1, m1, d1] = from.split('-').map(Number);
+  const [y2, m2, d2] = to.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
+}
+
+/**
+ * The running balance: from zero at the range's first day through each entry and on, flat, to today,
+ * with a dashed zero line and the first day and today labelled. An empty line is flat, unlabelled.
+ */
+// @spec DASH-UI-007, DASH-UI-008, DASH-UI-011, DASH-UI-012
+function drawLine(spouse, firstDay, alternative) {
+  const width = 300;
+  const height = 120;
+  const left = 8;
+  const right = width - 8;
+  const zero = 54;
+  const chart = svg('svg', { id: 'balance-line', viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': alternative });
+  chart.append(svg('line', { class: 'zero', x1: left, x2: right, y1: zero, y2: zero, 'stroke-dasharray': '4 4' }));
+  const line = spouse.line;
+  const empty = line.length === 0;
+  let points;
+  if (empty) {
+    points = [[left, zero], [right, zero]];
+  } else {
+    const start = firstDay ?? line[0].day;
+    const today = localToday();
+    const span = Math.max(1, daysBetween(start, today));
+    const biggest = Math.max(1, ...line.map((e) => Math.abs(e.balance)));
+    const x = (day) => left + (Math.min(span, Math.max(0, daysBetween(start, day))) / span) * (right - left);
+    const y = (balance) => zero - (balance / biggest) * 42;
+    points = [[x(start), zero], ...line.map((e) => [x(e.day), y(e.balance)]), [right, y(line[line.length - 1].balance)]];
+    const first = svg('text', { class: 'first-day', x: left, y: height - 6 });
+    first.textContent = start;
+    const last = svg('text', { class: 'last-day', x: right, y: height - 6, 'text-anchor': 'end' });
+    last.textContent = today;
+    chart.append(first, last);
+  }
+  const polyline = svg('polyline', {
+    class: 'balance', fill: 'none', points: points.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' '),
+    pathLength: 100,
+  });
+  chart.append(polyline);
+  $('balance-line-box').replaceChildren(chart);
+  $('line-empty').hidden = !empty;
+  animate(polyline, [{ strokeDasharray: '0 100' }, { strokeDasharray: '100 0' }]);
+}
+
+/** One leaderboard row on a group card: rank, picture (when it loads), name and points. */
+function boardRow(row) {
+  const li = element('li', 'board-row');
+  li.setAttribute('data-user-id', String(row.member.id));
+  li.append(element('span', 'rank', String(row.rank)));
+  if (typeof row.member.pictureUrl === 'string' && row.member.pictureUrl !== '') {
+    const img = element('img', 'board-picture');
+    img.alt = '';
+    img.width = 28;
+    img.height = 28;
+    img.onerror = () => img.remove();
+    img.src = row.member.pictureUrl;
+    li.append(img);
+  }
+  li.append(element('span', 'name', row.member.displayName),
+    element('span', 'points', `${row.points} point${row.points === 1 ? '' : 's'}`));
+  return li;
+}
+
+/** A group card: the name linking to the group, its first three rows, and the person's own row after a gap. */
+// @spec DASH-UI-009, DASH-UI-014
+function groupCard(g) {
+  const li = element('li');
+  li.setAttribute('data-group-id', String(g.id));
+  const link = element('a', 'group-link', g.name);
+  link.href = `/groups/${g.id}`;
+  const rows = element('ol', 'board-rows');
+  rows.append(...g.top.map(boardRow));
+  if (g.me) {
+    const gap = element('li', 'gap', '…');
+    gap.setAttribute('aria-hidden', 'true');
+    rows.append(gap, boardRow(g.me));
+  }
+  li.append(link, rows);
+  return li;
+}
+
+/** Fills the dashboard for the range chosen; {@code reset} chooses All time, as when the dashboard opens. */
+// @spec DASH-UI-001, DASH-UI-002, DASH-UI-003, DASH-UI-015
+async function showDashboard(reset) {
+  if (reset) {
+    dashRange = 'all';
+  }
+  for (const b of document.querySelectorAll('#dash-range .dash-range')) {
+    b.setAttribute('aria-pressed', String(b.getAttribute('data-range') === dashRange));
+  }
+  const days = DASH_DAYS[dashRange];
+  const firstDay = days === null ? null : daysBefore(days);
+  const ticket = ++dashRequest;
+  const response = await api('GET', `/api/dashboard${firstDay === null ? '' : `?from=${firstDay}`}`);
+  if (ticket !== dashRequest || $('signed-in').hidden) {
+    return;
+  }
+  const d = response !== null && response.status === 200 ? await json(response) : null;
+  if (d === null || typeof d !== 'object') {
+    say(SOMETHING_FAILED);
+    return;
+  }
+  const t = d.totals;
+  drawDonut($('points-donut'), t.pointsGiven, t.pointsReceived, `${t.pointsGiven} given · ${t.pointsReceived} received`,
+    `Points: ${t.pointsGiven} given, ${t.pointsReceived} received`);
+  drawDonut($('deeds-donut'), t.deedsGiven, t.deedsReceived, `${t.deedsGiven} given · ${t.deedsReceived} received`,
+    `Deeds: ${t.deedsGiven} given, ${t.deedsReceived} received`);
+
+  const s = d.spouse;
+  $('spouse-section').hidden = s === null;
+  if (s !== null) {
+    const name = s.partner.displayName;
+    const wording = balanceText(s.partner, s);
+    $('spouse-name').textContent = name;
+    drawDonut($('spouse-donut'), s.mine, s.theirs, `${s.mine} you · ${s.theirs} ${name}`,
+      `Points with ${name}: you ${s.mine}, ${name} ${s.theirs}`);
+    $('spouse-balance-text').textContent = wording;
+    drawLine(s, firstDay, `Running balance with ${name}: ${wording}`);
+  }
+
+  $('dash-groups').replaceChildren(...d.groups.map(groupCard));
+  $('no-dash-groups').hidden = d.groups.length > 0;
+}
+
+function chooseDashRange(event) {
+  dashRange = event.currentTarget.getAttribute('data-range');
+  say('');
+  showDashboard(false);
+}
+
+// ---------------------------------------------------------------------------------------------
 // The development sign-in link
 
 /**
@@ -1255,6 +1459,9 @@ $('rename-group').addEventListener('click', () => {
   $('rename-input').focus();
 });
 $('save-name').addEventListener('click', saveGroupName);
+for (const b of document.querySelectorAll('#dash-range .dash-range')) {
+  b.addEventListener('click', chooseDashRange);
+}
 setUpSharing($('group-link-box'), () => groupLink);
 
 // Shown again from the back/forward cache: the session may have changed, so ask again.

@@ -77,8 +77,8 @@ public class Groups {
     }
 
     /** The first day of a leaderboard's range: a real date written YYYY-MM-DD, or null for all time. */
-    // @spec GRP-BOARD-002, GRP-BOARD-003
-    static LocalDate from(String value) {
+    // @spec GRP-BOARD-002, GRP-BOARD-003, DASH-API-002, DASH-API-003
+    public static LocalDate from(String value) {
         if (value == null) {
             return null;
         }
@@ -195,6 +195,21 @@ public class Groups {
         inv.put("group", group);
         inv.put("from", user(inviterId));
         return inv;
+    }
+
+    /** A friends group, as the dashboard lists it. */
+    public record Summary(long id, String name, int memberCount) {
+    }
+
+    /** The person's friends groups, by name ignoring letter case and then by ID. */
+    // @spec DASH-GRP-001
+    public List<Summary> friendsGroupsOf(long me) {
+        return jdbc.query("""
+                SELECT g.id, g.name, (SELECT count(*) FROM group_members x WHERE x.group_id = g.id) AS member_count
+                FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?
+                WHERE g.type = 'friends'
+                ORDER BY lower(g.name), g.id
+                """, (rs, n) -> new Summary(rs.getLong("id"), rs.getString("name"), rs.getInt("member_count")), me);
     }
 
     // ------------------------------------------------------------------------------------------

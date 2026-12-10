@@ -15,7 +15,7 @@ current state. "Controls" are **Sign in with Facebook**, **Sign out** and **Try 
 - [x] **WEB-PAGE-001**: When a browser requests `/`, the application shall respond `200` with the web client's `index.html`.
 - [x] **WEB-PAGE-002**: The application shall serve `/`, `/index.html`, `/app.js`, `/styles.css` and `/brand.css` with the header `Cache-Control: no-cache`.
 - [x] **WEB-PAGE-003**: The page shall set its viewport to the device width with an initial scale of 1.
-- [x] **WEB-PAGE-004**: The page shall fetch no resource (script, stylesheet, font, image or API request) from any origin other than its own, apart from the signed-in person's profile picture and a logo configured as an `https://` address; following the **Sign in with Facebook** link is navigation, not a fetched resource.
+- [x] **WEB-PAGE-004**: The page shall fetch no resource (script, stylesheet, font, image or API request) from any origin other than its own, apart from the profile pictures of the people it shows (the signed-in person, and others such as group members) and a logo configured as an `https://` address; following the **Sign in with Facebook** link is navigation, not a fetched resource.
 - [x] **WEB-PAGE-005**: While JavaScript is turned off in the browser, the page shall show a message saying that the app needs JavaScript.
 - [x] **WEB-PAGE-006**: The application shall serve the Anton font file under `/fonts/` with a `Cache-Control` header whose `max-age` is `31536000`.
 - [x] **WEB-PAGE-007**: The application shall serve the text of Anton's SIL Open Font License at `/fonts/OFL.txt`.

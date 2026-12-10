@@ -84,7 +84,20 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
  *       {@code #spouse-balance} and a {@code .points-guide}; {@code #group-not-found} holding an
  *       {@code a} to {@code /groups};</li>
  *   <li>invitation view, for a group link: {@code #invitation-group-name}, {@code #join}, and
- *       {@code #invitation-member} (holding an {@code a} to the group) for a member.</li>
+ *       {@code #invitation-member} (holding an {@code a} to the group) for a member;</li>
+ *   <li>dashboard {@code #dashboard} in the signed-in state, after the links: {@code #dash-range}
+ *       holding buttons {@code .dash-range} with {@code data-range} {@code all}, {@code year},
+ *       {@code month}, {@code week} and {@code aria-pressed}; {@code #totals} holding
+ *       {@code #points-donut} and {@code #deeds-donut}; {@code #spouse-section} holding
+ *       {@code #spouse-name}, {@code #spouse-donut}, {@code #spouse-balance-text}, the line
+ *       {@code #balance-line} (an {@code svg} with {@code polyline.balance}, {@code line.zero},
+ *       {@code .first-day}, {@code .last-day}) and {@code #line-empty}; {@code #dash-groups-section}
+ *       holding the list {@code #dash-groups} of {@code li[data-group-id]} with {@code a.group-link},
+ *       {@code .board-row[data-user-id]} rows (holding {@code .rank}, an {@code img}, {@code .name},
+ *       {@code .points}) and a {@code .gap} before the person's own row, and {@code #no-dash-groups}
+ *       (holding an {@code a}). Each donut holds an {@code svg} with {@code circle.given} and
+ *       {@code circle.received} (a {@code pathLength} of 100 and a {@code stroke-dasharray} starting
+ *       with the arc's share) and a {@code .donut-label}.</li>
  * </ul>
  * Profile pictures in these tests live on {@code https://pictures.test/}, which tests route.
  */

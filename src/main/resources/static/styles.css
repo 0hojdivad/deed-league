@@ -547,3 +547,159 @@ button:focus-visible {
   width: 100%;
   margin-bottom: 8px;
 }
+
+/* The dashboard: range picker, donuts, the running balance line and group cards. */
+/* @spec DASH-UI-004, DASH-UI-006, DASH-UI-007, DASH-UI-013 */
+#dashboard {
+  margin-top: 16px;
+  text-align: left;
+}
+
+#dashboard h2 {
+  margin: 20px 0 8px;
+  font-size: 1.3rem;
+}
+
+#dash-range {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+#dash-range .dash-range {
+  flex: 1 1 40%;
+}
+
+#dash-range .dash-range[aria-pressed="true"] {
+  border-color: transparent;
+  background-color: var(--brand-secondary);
+  color: var(--brand-secondary-ink);
+}
+
+.donuts {
+  display: flex;
+  justify-content: space-around;
+  gap: 12px;
+}
+
+.donut {
+  position: relative;
+  flex: 0 1 150px;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.donut svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.donut .track {
+  stroke: rgba(255, 255, 255, 0.15);
+}
+
+.donut .given {
+  stroke: var(--brand-secondary);
+}
+
+.donut .received {
+  stroke: var(--brand-accent);
+}
+
+.donut-label {
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  aspect-ratio: 64 / 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 18%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.donut figcaption {
+  margin-top: 4px;
+  color: #cfc6df;
+  font-size: 0.9rem;
+}
+
+#balance-line {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#balance-line .zero {
+  stroke: rgba(255, 255, 255, 0.4);
+}
+
+#balance-line .balance {
+  stroke: var(--brand-secondary);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+#balance-line text {
+  fill: #cfc6df;
+  font-size: 11px;
+}
+
+.dash-groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-groups > li {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.group-link {
+  font-weight: 700;
+  color: inherit;
+}
+
+.board-rows {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.board-row .rank {
+  width: 1.5rem;
+  font-weight: 700;
+}
+
+.board-row img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.board-row .name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.board-row .points {
+  font-weight: 700;
+}
+
+.board-rows .gap {
+  padding-left: 1.5rem;
+  color: #cfc6df;
+}

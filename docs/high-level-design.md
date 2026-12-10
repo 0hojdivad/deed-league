@@ -84,9 +84,9 @@ A signed-in person's home view is their **dashboard**, which shows where they st
   line of the running balance between the two over time.
 - **Groups**: each of their friends groups with its leaderboard.
 
-One **date range** picker (all time, the last year, the last month, the last week) applies to the
-whole dashboard and to group leaderboards. Ranges are rolling, up to today, and count each deed by
-the day it happened. All time is the default.
+The same **date range** picker (all time, the last year, the last month, the last week) appears on
+the dashboard, where it applies to every section, and on each group's leaderboard. Ranges are
+rolling, up to today, and count each deed by the day it happened. Each view opens at all time.
 
 ### Achievements
 
@@ -156,7 +156,7 @@ Each component below has its own design doc and EARS specs under `docs/intent/<c
 | [Friends](intent/friends/friends-design.md) (`friends`) | Friendships, invite links and invitations (including the joining side of deed invitations), friend requests, suggestions, and connecting the Facebook friend list. |
 | [Deeds](intent/deeds/deeds-design.md) (`deeds`) | Recording deeds, their statuses and the points negotiation, the points guide, and balances between friends. |
 | [Groups](intent/groups/groups-design.md) (`groups`) | Group types (friends and spouse), membership, invitations and invite links, invitation suggestions, leaderboards, and the spouse points guide. |
-| Dashboard (`dashboard`) | The signed-in home view: given and received totals and donuts, the spouse donut and running balance, each group's leaderboard, and the date range picker. |
+| [Dashboard](intent/dashboard/dashboard-design.md) (`dashboard`) | The signed-in home view: given and received totals and donuts, the spouse donut and running balance, each group's leaderboard, and the date range picker. |
 | Achievements (`achievements`) | Which achievements exist, how they are earned from confirmed deeds, and how they are shown. |
 
 ### Hosting

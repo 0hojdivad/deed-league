@@ -5,6 +5,7 @@
 <!-- @spec WEB-PAGE-003, WEB-PAGE-004, WEB-PAGE-005, WEB-A11Y-001, WEB-A11Y-002 -->
 <!-- @spec WEB-BRAND-005, WEB-BRAND-006, WEB-BRAND-007, WEB-BRAND-009, WEB-BRAND-012, WEB-STYLE-004 -->
 <!-- @spec WEB-NAV-001, WEB-NAV-002, FRND-UI-001, FRND-PAGE-001, FRND-PAGE-004, DEED-UI-001, DEED-GUIDE-001, ACCT-DEV-011 -->
+<!-- @spec DASH-UI-001, DASH-UI-004, DASH-UI-006, DASH-UI-009, DASH-UI-010 -->
 <!-- @spec DEED-GUIDE-002, GRP-UI-001, GRP-UI-003, GRP-UI-005, GRP-UI-006, GRP-UI-010, GRP-LINK-011, GRP-LINK-012, GRP-LINK-013 -->
 <html lang="en">
 <head>
@@ -38,6 +39,39 @@
 <p><a id="friends-link" class="link-button secondary" href="/friends">Friends</a></p>
 <p><a id="groups-link" class="link-button secondary" href="/groups">Groups</a></p>
 <p><button id="sign-out" type="button">Sign out</button></p>
+
+<div id="dashboard">
+<p id="dash-range" class="actions" role="group" aria-label="Date range">
+<button class="dash-range secondary" type="button" data-range="all" aria-pressed="true">All time</button>
+<button class="dash-range secondary" type="button" data-range="year" aria-pressed="false">Last year</button>
+<button class="dash-range secondary" type="button" data-range="month" aria-pressed="false">Last month</button>
+<button class="dash-range secondary" type="button" data-range="week" aria-pressed="false">Last week</button>
+</p>
+
+<section id="totals" aria-label="Given and received">
+<h2>Given and received</h2>
+<div class="donuts">
+<figure id="points-donut" class="donut"><figcaption>Points</figcaption></figure>
+<figure id="deeds-donut" class="donut"><figcaption>Deeds</figcaption></figure>
+</div>
+</section>
+
+<section id="spouse-section" hidden>
+<h2>You and <span id="spouse-name"></span></h2>
+<div class="donuts">
+<figure id="spouse-donut" class="donut"><figcaption>Points</figcaption></figure>
+</div>
+<p id="spouse-balance-text" class="balance"></p>
+<div id="balance-line-box"></div>
+<p id="line-empty" hidden>No deeds between you in this range</p>
+</section>
+
+<section id="dash-groups-section">
+<h2>Your groups</h2>
+<ul id="dash-groups" class="dash-groups"></ul>
+<p id="no-dash-groups" hidden>You're not in any groups yet. <a href="/groups">Start or join one</a></p>
+</section>
+</div>
 </section>
 
 <section id="signed-out" class="card" hidden>
