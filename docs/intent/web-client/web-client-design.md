@@ -28,7 +28,8 @@ Three principles shape it:
 `/brand.css` are served with `Cache-Control: no-cache`, so after a deploy or a branding change
 browsers check for the new version instead of using a cached old one. The page has a viewport set
 for phones. It fetches nothing (scripts, styles, fonts, images, API calls) from other sites except
-the profile picture and a logo configured as an `https` address (see *Branding*); the sign-in link
+the profile pictures of the people it shows and a logo configured as an `https` address (see
+*Branding*); the sign-in link
 navigates to Facebook, which is not a fetch. A message saying the app needs JavaScript is part of
 the page and is removed by the script as soon as it runs, so it stays visible when JavaScript is
 off.
@@ -88,7 +89,7 @@ other paths outside `/api` are not pages and get the platform's not-found answer
 Moving between views uses the History API: following a link inside the app changes the view and the
 address without reloading the page, and the browser's Back and Forward buttons move between views.
 The app name in the header links home. While signed in, the home view has **Deeds**, **Friends**
-and **Groups** links.
+and **Groups** links, and below them the person's **dashboard** (see the dashboard design).
 
 ## Branding
 
@@ -199,6 +200,10 @@ tests. No browser is downloaded by the build.
    to be set as its own change.
 3. **Touch icon.** iOS uses a PNG `apple-touch-icon` for home-screen icons rather than the SVG
    icon; a PNG would need generating from the configured logo.
+4. **Views whose requests keep failing.** When the friends, deeds, groups or group view gets a
+   failing answer while the person is still signed in, it asks who is signed in and draws the same
+   view again, which repeats for as long as the request fails. Such a view should instead keep what
+   it shows and say that something went wrong, as the dashboard does.
 
 ## References
 
