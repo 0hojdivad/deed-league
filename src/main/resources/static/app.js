@@ -1160,10 +1160,11 @@ function groupCard(g) {
 }
 
 /** Fills the dashboard for the range chosen; {@code reset} chooses All time, as when the dashboard opens. */
-// @spec DASH-UI-001, DASH-UI-002, DASH-UI-003, DASH-UI-015
+// @spec DASH-UI-001, DASH-UI-002, DASH-UI-003, DASH-UI-015, ACH-UI-005
 async function showDashboard(reset) {
   if (reset) {
     dashRange = 'all';
+    showAchievements();
   }
   for (const b of document.querySelectorAll('#dash-range .dash-range')) {
     b.setAttribute('aria-pressed', String(b.getAttribute('data-range') === dashRange));
@@ -1206,6 +1207,63 @@ function chooseDashRange(event) {
   dashRange = event.currentTarget.getAttribute('data-range');
   say('');
   showDashboard(false);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Achievements on the dashboard (docs/intent/achievements/achievements-design.md)
+
+const PROGRESS_UNITS = {
+  'helping-hand': 'points', 'good-egg': 'points', legend: 'points',
+  regular: 'deeds', stalwart: 'deeds', centurion: 'deeds',
+  'on-a-roll': 'weeks', unstoppable: 'weeks', 'spreading-kindness': 'people', sweethearts: 'deeds',
+};
+
+/** The day an instant falls on in the browser's time zone, as YYYY-MM-DD. */
+function localDay(instant) {
+  const d = new Date(instant);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** One achievement tile: emoji (hidden from screen readers), name, description, and when earned or how close. */
+// @spec ACH-UI-002, ACH-UI-003, ACH-UI-007
+function achievementTile(a) {
+  const li = element('li', a.earnedAt ? 'achievement' : 'achievement locked');
+  li.setAttribute('data-key', a.key);
+  const emoji = element('span', 'emoji', a.emoji);
+  emoji.setAttribute('aria-hidden', 'true');
+  li.append(emoji, element('span', 'name', a.name), element('span', 'description', a.description));
+  if (a.earnedAt) {
+    li.append(element('span', 'earned', `Earned ${localDay(a.earnedAt)}`));
+    if (a.new) {
+      li.append(element('span', 'new', 'New!'));
+    }
+  } else if (a.progress) {
+    li.append(element('span', 'progress', `${a.progress.current} of ${a.progress.target} ${PROGRESS_UNITS[a.key]}`));
+  }
+  return li;
+}
+
+/** Fills the achievements section, then tells the app which new ones were shown. */
+// @spec ACH-UI-001, ACH-UI-004, ACH-UI-006
+async function showAchievements() {
+  const response = await api('GET', '/api/achievements');
+  if ($('signed-in').hidden) {
+    return;
+  }
+  const list = response !== null && response.status === 200 ? await json(response) : null;
+  $('achievements-error').hidden = Array.isArray(list);
+  if (!Array.isArray(list)) {
+    $('achievements').replaceChildren();
+    $('achievements-heading').textContent = 'Achievements';
+    return;
+  }
+  const earned = list.filter((a) => a.earnedAt).length;
+  $('achievements-heading').textContent = `Achievements · ${earned} of ${list.length}`;
+  $('achievements').replaceChildren(...list.map(achievementTile));
+  const shownNew = list.filter((a) => a.new).map((a) => a.key);
+  if (shownNew.length > 0) {
+    await api('POST', '/api/achievements/seen', { keys: shownNew });
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

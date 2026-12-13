@@ -35,7 +35,7 @@ balance wording" is the friends view's: "You're *N* ahead", "*Name* is *N* ahead
 
 ## The dashboard page
 
-- [x] **DASH-UI-001**: While the person is signed in, the home view shall show, below the **Deeds**, **Friends** and **Groups** links, a date range picker with **All time**, **Last year**, **Last month** and **Last week**, then the totals, then the spouse section (only while `spouse` is not null), then the groups section.
+- [x] **DASH-UI-001**: While the person is signed in, the home view shall show, below the **Deeds**, **Friends** and **Groups** links, a date range picker with **All time**, **Last year**, **Last month** and **Last week**, then the totals, then the spouse section (only while `spouse` is not null), then the groups section, then the achievements section.
 - [x] **DASH-UI-002**: When the dashboard opens, the page shall choose **All time** and ask for `GET /api/dashboard` without `from`.
 - [x] **DASH-UI-003**: When a range other than **All time** is chosen, the page shall ask for `GET /api/dashboard` with `from` set to the day 364, 29 or 6 days before today in the browser's time zone, for the last year, month or week, and redraw every section from the answer; choosing **All time** again shall ask without `from`.
 - [x] **DASH-UI-004**: The totals shall show two donuts side by side, points and deeds, each a ring split into a given arc and a received arc in proportion to the two figures, given in the brand's secondary colour and received in its accent colour, with "*N* given · *M* received" in its middle.

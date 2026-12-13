@@ -158,7 +158,7 @@ Each component below has its own design doc and EARS specs under `docs/intent/<c
 | [Deeds](intent/deeds/deeds-design.md) (`deeds`) | Recording deeds, their statuses and the points negotiation, the points guide, and balances between friends. |
 | [Groups](intent/groups/groups-design.md) (`groups`) | Group types (friends and spouse), membership, invitations and invite links, invitation suggestions, leaderboards, and the spouse points guide. |
 | [Dashboard](intent/dashboard/dashboard-design.md) (`dashboard`) | The signed-in home view: given and received totals and donuts, the spouse donut and running balance, each group's leaderboard, and the date range picker. |
-| Achievements (`achievements`) | Which achievements exist, how they are earned from confirmed deeds, and how they are shown. |
+| [Achievements](intent/achievements/achievements-design.md) (`achievements`) | Which achievements exist, how they are earned from confirmed deeds, and how they are shown. |
 
 ### Hosting
 

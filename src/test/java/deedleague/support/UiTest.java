@@ -97,7 +97,10 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
  *       {@code .points}) and a {@code .gap} before the person's own row, and {@code #no-dash-groups}
  *       (holding an {@code a}). Each donut holds an {@code svg} with {@code circle.given} and
  *       {@code circle.received} (a {@code pathLength} of 100 and a {@code stroke-dasharray} starting
- *       with the arc's share) and a {@code .donut-label}.</li>
+ *       with the arc's share) and a {@code .donut-label}; then {@code #achievements-section} holding
+ *       {@code #achievements-heading}, the list {@code #achievements} of {@code li[data-key]} (class
+ *       {@code locked} when not earned) holding {@code .emoji}, {@code .name}, {@code .description},
+ *       {@code .earned}, {@code .new} and {@code .progress}, and {@code #achievements-error}.</li>
  * </ul>
  * Profile pictures in these tests live on {@code https://pictures.test/}, which tests route.
  */

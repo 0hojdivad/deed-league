@@ -113,7 +113,7 @@ class DashboardPageTest extends UiTest {
         spouses(p[0], p[1]);
         openDashboard(p[0]);
         assertThat(page.locator("#dash-range .dash-range")).hasText(new String[] {"All time", "Last year", "Last month", "Last week"});
-        List<String> order = List.of("#groups-link", "#dash-range", "#totals", "#spouse-section", "#dash-groups-section");
+        List<String> order = List.of("#groups-link", "#dash-range", "#totals", "#spouse-section", "#dash-groups-section", "#achievements-section");
         for (int i = 0; i + 1 < order.size(); i++) {
             Object before = page.evaluate("([a, b]) => !!(document.querySelector(a).compareDocumentPosition(document.querySelector(b)) "
                     + "& Node.DOCUMENT_POSITION_FOLLOWING)", List.of(order.get(i), order.get(i + 1)));

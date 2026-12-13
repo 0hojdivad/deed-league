@@ -100,6 +100,7 @@ public class TestPeople {
             named.update("DELETE FROM group_removals WHERE user_id IN (:ids)", p);
             named.update("DELETE FROM group_dismissed_suggestions WHERE user_id IN (:ids) OR dismissed_id IN (:ids)", p);
             named.update("DELETE FROM spouse_proposals WHERE proposer_id IN (:ids) OR partner_id IN (:ids)", p);
+            named.update("DELETE FROM achievements WHERE user_id IN (:ids)", p);
             String doomedGroups = "SELECT g.id FROM groups g WHERE (g.type = 'spouse' AND EXISTS (SELECT 1 FROM group_members m "
                     + "WHERE m.group_id = g.id AND m.user_id IN (:ids))) OR NOT EXISTS (SELECT 1 FROM group_members m "
                     + "WHERE m.group_id = g.id AND m.user_id NOT IN (:ids))";
