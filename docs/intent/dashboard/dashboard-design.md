@@ -9,13 +9,16 @@ prefix: DASH
 
 The **dashboard** is the signed-in person's home view at `/`: the first thing they see, showing where
 they stand. It keeps what the home view already had (who is signed in, **Sign out**, and the
-**Deeds**, **Friends** and **Groups** links) and adds three sections:
+**Deeds**, **Friends** and **Groups** links) and adds four sections:
 
 - **Totals**: what the person has given and received, in points and in deeds.
 - **Spouse**: for someone in a spouse group, the balance with their partner and how it got there.
 - **Groups**: how the person is doing in each of their friends groups.
+- **Achievements**: the badges the person has earned and those still to come (see the achievements
+  design).
 
-The dashboard only reads: it changes no deed, friendship or group. It shows the person their own
+The dashboard changes no deed, friendship or group; it only tells the achievements component which
+newly earned achievements the person has now seen. It shows the person their own
 deeds' totals, their partner's balance with them, and group standings that every member of those
 groups can already see, so it reveals nothing new to anyone. In keeping with *playful over
 precise*, its charts are simple and lively rather than detailed.
@@ -77,6 +80,12 @@ design):
 
 Someone in no friends group sees "You're not in any groups yet" with a link to `/groups`.
 
+## Achievements
+
+Below the groups, the achievements section from the achievements design: every achievement as a tile,
+earned ones marked "New!" the first time they are shown. It is for all time, so the date range does
+not change it. Once it has been shown, the dashboard tells the app the new ones have been seen.
+
 If the dashboard's request fails, the home view keeps the person's name, links and **Sign out**, and
 says "That didn't work. Please try again." rather than asking again in a loop.
 
@@ -126,6 +135,7 @@ is a row of four buttons, as on a group's view.
   happened); the balance wording is the deeds component's.
 - **Groups.** The spouse partner, the person's friends groups, and each group's leaderboard for the
   range.
+- **Achievements.** The achievements, earned and not yet earned, and marking new ones seen.
 - **Web client.** The dashboard replaces the signed-in home view's body, keeping its sign-in details,
   links and **Sign out**. The page may load the profile pictures of the people it shows.
 
@@ -145,8 +155,7 @@ is a row of four buttons, as on a group's view.
 
 ### Deferred
 
-1. **Achievements.** Showing earned achievements on the dashboard, with the achievements design.
-2. **Per-friend breakdown.** Tapping a donut to see whom the points were given to or received from.
+1. **Per-friend breakdown.** Tapping a donut to see whom the points were given to or received from.
 
 ## References
 

@@ -615,6 +615,8 @@ class DevSignInTest {
 
         assertEquals(1, count("SELECT count(*) FROM group_removals WHERE user_id = ?", t2.id()), "set-up: no group removal");
         assertEquals(1, count("SELECT count(*) FROM group_members WHERE user_id = ? AND spouse", r3.id()), "set-up: no spouse group");
+        rows("INSERT INTO achievements (user_id, key, earned_at) VALUES (?, 'first-good-deed', now()) RETURNING user_id", t1.id());
+        rows("INSERT INTO achievements (user_id, key, earned_at) VALUES (?, 'first-good-deed', now()) RETURNING user_id", r1.id());
 
         Browser.Response r = remove(local());
         assertEquals(200, r.status(), r.body());
@@ -638,5 +640,7 @@ class DevSignInTest {
         assertEquals(0, count("SELECT count(*) FROM spouse_proposals WHERE proposer_id = ?", r1.id()));
         assertEquals(0, count("SELECT count(*) FROM group_dismissed_suggestions WHERE user_id = ?", r1.id()));
         assertEquals(0, count("SELECT count(*) FROM group_removals WHERE group_id = ?", real));
+        assertEquals(0, count("SELECT count(*) FROM achievements WHERE user_id = ?", t1.id()), "a test person's achievement was kept");
+        assertEquals(1, count("SELECT count(*) FROM achievements WHERE user_id = ?", r1.id()), "a real person's achievement was removed");
     }
 }

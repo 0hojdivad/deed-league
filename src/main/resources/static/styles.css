@@ -703,3 +703,56 @@ button:focus-visible {
   padding-left: 1.5rem;
   color: #cfc6df;
 }
+
+/* Achievements: a grid of tiles, earned ones in colour, the rest greyed with progress. */
+/* @spec ACH-UI-002, ACH-UI-003 */
+.achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievement {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.achievement.locked {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+
+.achievement .emoji {
+  font-size: 1.8rem;
+  line-height: 1.2;
+}
+
+.achievement .name {
+  font-weight: 700;
+}
+
+.achievement .description,
+.achievement .earned,
+.achievement .progress {
+  color: #cfc6df;
+  font-size: 0.85rem;
+}
+
+.achievement .new {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--brand-accent);
+  color: var(--brand-accent-ink, #fff);
+  font-size: 0.8rem;
+  font-weight: 700;
+}

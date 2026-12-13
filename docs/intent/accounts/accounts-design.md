@@ -88,8 +88,8 @@ instead.
   and their part in groups. A spouse group with a made-up person in it ends; a friends group left with
   only made-up people is deleted, with its link; one that keeps a real member loses the made-up ones,
   and if a made-up person owned it, it passes to the earliest-joined remaining real member, as when
-  an owner leaves. Their group invitations, removals, dismissed group suggestions and spouse proposals go
-  too. A real person's deed invitation that a made-up person accepted goes with its deed; a
+  an owner leaves. Their group invitations, removals, dismissed group suggestions, spouse proposals
+  and achievements go too. A real person's deed invitation that a made-up person accepted goes with its deed; a
   real person's personal link stays, since accepting one is not recorded on the link. The deletion
   runs in one transaction, so it removes everything or nothing. Real people and everything only
   between real people are left as they were. The page
