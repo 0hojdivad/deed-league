@@ -140,7 +140,7 @@ class FirstBootScriptTest {
 
     // @spec INFRA-BOOT-011
     @Test
-    void sudoersAllowsDeployExactlyTwoCommands() {
+    void sudoersAllowsDeployExactlyFourCommands() {
         List<String> rules = Infra.heredocsUnder(script, "/etc/sudoers.d/").stream()
                 .flatMap(String::lines).map(String::strip)
                 .filter(l -> !l.isEmpty() && !l.startsWith("#"))
@@ -151,7 +151,9 @@ class FirstBootScriptTest {
         Set<String> commands = Arrays.stream(rule.substring("deploy ALL=(root) NOPASSWD: ".length()).split(","))
                 .map(String::strip).collect(Collectors.toSet());
         assertEquals(Set.of(
+                "/usr/bin/install -o root -g root -m 0644 /opt/deedleague/app.jar /opt/deedleague/app.previous.jar",
                 "/usr/bin/install -o root -g root -m 0644 /home/deploy/app.jar /opt/deedleague/app.jar",
+                "/usr/bin/install -o root -g root -m 0644 /opt/deedleague/app.previous.jar /opt/deedleague/app.jar",
                 "/usr/bin/systemctl restart deedleague"), commands);
         assertTrue(anyLine("\\bvisudo\\s+-c"), "sudoers file must be checked with visudo -c");
     }

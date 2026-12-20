@@ -153,7 +153,7 @@ Each component below has its own design doc and EARS specs under `docs/intent/<c
 | [Platform](intent/platform/platform-design.md) (`platform`) | The Spring Boot application's foundation: build, configuration sources, the database connection and local embedded database, Flyway migrations, serving behind Caddy, and error and logging conventions. |
 | [Accounts and sign-in](intent/accounts/accounts-design.md) (`accounts`) | Facebook Login, the DeedLeague user record created on first sign-in, sessions and sign-out. |
 | [Web client](intent/web-client/web-client-design.md) (`web-client`) | The single-page app's shell: layout and navigation, branding from environment variables, and the visual style. |
-| Delivery pipeline (`delivery`) | GitHub Actions: building and testing on every push, and deploying the jar to the instance. |
+| [Delivery pipeline](intent/delivery/delivery-design.md) (`delivery`) | GitHub Actions: building and testing on every push, and deploying the jar to the instance. |
 | [Friends](intent/friends/friends-design.md) (`friends`) | Friendships, invite links and invitations (including the joining side of deed invitations), friend requests, suggestions, and connecting the Facebook friend list. |
 | [Deeds](intent/deeds/deeds-design.md) (`deeds`) | Recording deeds, their statuses and the points negotiation, the points guide, and balances between friends. |
 | [Groups](intent/groups/groups-design.md) (`groups`) | Group types (friends and spouse), membership, invitations and invite links, invitation suggestions, leaderboards, and the spouse points guide. |
@@ -216,9 +216,12 @@ IAM permissions.
 
 ### Deployment
 
-GitHub Actions builds and tests the application on every push to `main`. When the tests pass, it
-copies the built jar to the instance over SSH and restarts the `systemd` service. A restart causes a
-brief outage, which is acceptable at this scale. The SSH deploy key lives in GitHub Actions secrets.
+GitHub Actions builds and tests the application on every push and every pull request into `main`.
+When the tests pass on `main`, it copies the built jar to the instance over SSH and restarts the
+`systemd` service, keeping the previous jar. If the app does not then answer, it puts the previous jar
+back and the run fails. A restart causes a brief outage, which is acceptable at this scale. The SSH
+deploy key lives in GitHub Actions secrets, and deploying stays switched off until the instance
+exists.
 
 ### Backups
 

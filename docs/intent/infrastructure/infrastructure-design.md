@@ -98,12 +98,19 @@ The instance's user data is a shell script that runs once, as root, on first boo
    restarts it on failure. The unit is enabled but carries start conditions requiring both
    `/opt/deedleague/app.jar` and `/etc/deedleague/deedleague.env` to exist, so on a fresh instance
    it stays inactive instead of failing repeatedly, and starts once both are in place.
-8. Creates the `deploy` user, authorizes `DeploySshPublicKey` for it, and grants it exactly two
+8. Creates the `deploy` user, authorizes `DeploySshPublicKey` for it, and grants it exactly four
    privileged commands through a sudoers rule, with no other arguments permitted:
-   - `install -o root -g root -m 0644 /home/deploy/app.jar /opt/deedleague/app.jar`
+   - `install -o root -g root -m 0644 /opt/deedleague/app.jar /opt/deedleague/app.previous.jar`
+     (keep the installed jar as the previous one)
+   - `install -o root -g root -m 0644 /home/deploy/app.jar /opt/deedleague/app.jar` (install a new
+     jar)
+   - `install -o root -g root -m 0644 /opt/deedleague/app.previous.jar /opt/deedleague/app.jar`
+     (put the previous jar back)
    - `systemctl restart deedleague`
 
-   A deployment uploads the jar to `/home/deploy/app.jar` and then runs those two commands.
+   A deployment uploads the jar to `/home/deploy/app.jar`, keeps the installed one, installs the new
+   one and restarts; if the app does not come back, it puts the previous one back and restarts again
+   (see the delivery design).
 9. Authorizes `AdminSshPublicKey` for the `ubuntu` user.
 10. Writes a completion marker, `/var/lib/deedleague/bootstrap-complete`, as its final step, so an
     operator can tell that setup finished.
@@ -202,7 +209,7 @@ delete it with the AWS CLI. The instance and static IP are deleted with the stac
 | SSH keys | Public keys passed as stack parameters and authorized by the first-boot script | Lightsail key pairs imported with the CLI | Keeps all key configuration in the template and lets the deploy key live on a separate, restricted account; Lightsail key pairs cover only the admin account. |
 | Lightsail's default key pair | Left authorized for `ubuntu` alongside `AdminSshPublicKey` | Replacing `ubuntu`'s authorized keys so only `AdminSshPublicKey` remains | Lightsail authorizes its default key pair on every instance, and the account owner can download it from the Lightsail console, so it remains a way in if the admin key is lost. It is guarded by access to the AWS account, which already controls the instance. |
 | SSH exposure | Port 22 open to all addresses, key-only login | Restricting port 22 to fixed addresses | GitHub Actions runners use changing addresses, so a fixed allow-list would block deployments. Key-only login on a disposable host is acceptable at this scale. |
-| Deploy privileges | A dedicated `deploy` user allowed only to replace the jar and restart the service | Deploying as the `ubuntu` admin account | A leaked deploy key then cannot administer the host. |
+| Deploy privileges | A dedicated `deploy` user allowed only to replace the jar (keeping the previous one, and putting it back) and restart the service | Deploying as the `ubuntu` admin account | A leaked deploy key then cannot administer the host; at worst it can swap between the two jars and restart. |
 | Database user | The app connects as the master user | A separate least-privilege application role | Schema migrations run from the app and need DDL rights, so a separate role adds setup without restricting much at this scale. |
 | Secret delivery | Operator-run script streaming the environment file over SSH | AWS Secrets Manager or SSM Parameter Store read at start-up | Lightsail instances cannot assume IAM roles, so reading a managed secret store would itself need a stored AWS key on the instance. |
 | Database deletion protection | `DeletionPolicy` and `UpdateReplacePolicy` set to `Retain` | `Delete` (the default) | Deleting the stack or replacing the database by mistake would otherwise destroy all data with no final snapshot. |
