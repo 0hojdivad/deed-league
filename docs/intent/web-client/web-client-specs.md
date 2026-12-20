@@ -44,7 +44,7 @@ current state. "Controls" are **Sign in with Facebook**, **Sign out** and **Try 
 - [x] **WEB-BRAND-004**: If `BRAND_LOGO_URL` is set to anything other than a path starting with `/` whose second character is neither `/` nor `\`, or an address starting with `https://` that is an absolute URL with a host, then the application shall stop at start-up with a message naming the variable.
 - [x] **WEB-BRAND-005**: The page shall show the app name as its document title and as its only `<h1>`.
 - [x] **WEB-BRAND-006**: The page shall show the tagline directly after the `<h1>`.
-- [x] **WEB-BRAND-007**: The page shall show the logo beside the app name as an image with empty alternative text, and declare the logo as its icon (`<link rel="icon">`).
+- [x] **WEB-BRAND-007**: The page shall show the logo as an image with empty alternative text, beside the app name everywhere but the landing view and centred above it on the landing view, and declare the logo as its icon (`<link rel="icon">`).
 - [x] **WEB-BRAND-008**: The application shall insert the name, tagline, logo and primary colour into the page HTML-escaped, so that markup or quotes in a value are shown literally and never interpreted, and shall replace each placeholder once, never searching an inserted value for further placeholders.
 - [x] **WEB-BRAND-009**: While JavaScript is turned off in the browser, the page shall still show the app name, tagline and logo.
 - [x] **WEB-BRAND-010**: When a browser requests `/brand.css`, the application shall respond `200` with a `text/css` stylesheet setting `--brand-primary`, `--brand-secondary` and `--brand-accent` on `:root` to the brand colours.
@@ -68,7 +68,19 @@ current state. "Controls" are **Sign in with Facebook**, **Sign out** and **Try 
 - [x] **WEB-STYLE-010**: The profile picture and the initials shall be shown as circles, the initials on the accent colour with the accent colour's ink as their text colour.
 - [x] **WEB-STYLE-011**: When a control receives keyboard focus, the page shall show a focus outline at least 2px wide around it.
 - [x] **WEB-STYLE-012**: The page shall look the same whether the browser prefers a light or a dark colour scheme.
-- [x] **WEB-STYLE-013**: The page shall show the logo in a box 48px tall and no wider than the content column, with the image scaled to fit inside the box without distortion.
+- [x] **WEB-STYLE-013**: The page shall show the logo in a box 48px tall (96px on the landing view) and no wider than the content column, with the image scaled to fit inside the box without distortion.
+
+## The landing view
+
+The **landing view** is the signed-out state shown at `/`.
+
+- [x] **WEB-LAND-001**: While the landing view is shown, the page shall fill at least the height of the viewport that stays visible while the browser's toolbars are shown, with the logo, the app name and the tagline centred horizontally in the upper part, and the sign-in card at the bottom of that height.
+- [x] **WEB-LAND-006**: While the landing view is shown on a viewport too short to hold the hero, the page shall place the sign-in card after the tagline and let the page scroll, never overlapping the logo, the app name or the tagline.
+- [x] **WEB-LAND-007**: While the landing view is shown, the page shall show its message area (such as "Sign-in with Facebook didn't complete. Please try again.") directly above the sign-in card.
+- [x] **WEB-LAND-002**: While the landing view is shown, the page shall set the app name at least 48px tall, and at least twice the size it has in the compact header.
+- [x] **WEB-LAND-003**: While the landing view is shown at a viewport 375px wide and at most 900px tall, the **Sign in with Facebook** link shall be fully visible without scrolling.
+- [x] **WEB-LAND-004**: While any view other than the landing view is shown (including the signed-in home view, the invitation view, the unavailable state, the checking state while sign-in is being checked, and the page with JavaScript off), the page shall show the compact header, not the hero.
+- [x] **WEB-LAND-005**: When the page moves from the landing view to another view, or from another view to the landing view, without reloading, it shall switch between the hero and the compact header.
 
 ## States
 

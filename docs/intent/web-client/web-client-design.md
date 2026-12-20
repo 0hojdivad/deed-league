@@ -168,7 +168,20 @@ phone-sized column, at most 480px wide, centred.
   sans-serif font. Text on the cards is white or near-white. Long words wrap rather than making the
   page scroll sideways.
 - **Header:** the logo, the app name and the tagline sit above the card in every state, and with
-  JavaScript off, when the card holds the message that the app needs JavaScript.
+  JavaScript off, when the card holds the message that the app needs JavaScript. Everywhere but the
+  landing view, the header is compact: a 48px logo beside the app name, and the tagline below.
+- **Landing view:** someone signed out at `/` sees a full-screen **hero** that fills the first screen
+  of the phone. The logo, at 96px, sits centred above the app name, which is set very large in Anton
+  (as large as the column allows, wrapping long names rather than scrolling sideways); the tagline
+  follows, centred. The sign-in card sits at the bottom of the screen, within thumb reach, with
+  **Sign in with Facebook** (and, in development, **Sign in as a test person**); "the screen" is the
+  height left visible while a phone browser shows its toolbars, so the button is never behind them.
+  On a screen too short for all of it, such as a phone on its side, the card follows the tagline and
+  the page scrolls. Messages, such as a failed sign-in, appear just above the card, where they are
+  seen. While the page is still checking whether someone is signed in, it shows the compact header:
+  most people opening the app are still signed in, and go straight to their dashboard. The hero keeps the
+  gradient background, and on a wider screen stays in the 480px column. Signing in, or opening any
+  other view, returns to the compact header.
 - **Controls:** **Sign in with Facebook**, **Sign out** and **Try again** are large, full-width
   buttons at least 44px tall, in the secondary colour with its ink colour for text. The sign-in
   control stays a link that looks like a button.
@@ -191,6 +204,7 @@ tests. No browser is downloaded by the build.
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
+| Landing view | A full-screen hero: large logo and name, tagline, sign-in card at the bottom | The compact header above the sign-in card, as on every other view; a hero with feature cards | First impressions are of the brand, and the one thing to do, signing in, is where a thumb reaches. Explaining features is left to the app itself. |
 | A view's request failing while signed in | Keep the view, say it didn't work, and wait for the person | Asking who is signed in and drawing the view again; retrying after a delay | Drawing again repeats for as long as the request fails, sending requests without end; an automatic retry hides the failure and adds load. One check of `GET /api/me` still catches an ended session. |
 | Scope of this version | One branded, styled page: sign in, the outcome, sign out | Adding navigation and pages now | Proving Facebook sign-in on the deployed app comes first; navigation and pages build on a working sign-in and an established style. |
 | Where sign-in state comes from | `GET /api/me` on every load | Remembering the state in browser storage | The session can end on the server (expiry, sign-out elsewhere, a deleted user); asking each time is always right. |
