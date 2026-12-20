@@ -151,7 +151,7 @@ Resources:
           chown deploy:deploy /home/deploy/.ssh/authorized_keys
           chmod 0600 /home/deploy/.ssh/authorized_keys
           cat > /etc/sudoers.d/deedleague-deploy <<'EOF'
-          deploy ALL=(root) NOPASSWD: /usr/bin/install -o root -g root -m 0644 /home/deploy/app.jar /opt/deedleague/app.jar, /usr/bin/systemctl restart deedleague
+          deploy ALL=(root) NOPASSWD: /usr/bin/install -o root -g root -m 0644 /opt/deedleague/app.jar /opt/deedleague/app.previous.jar, /usr/bin/install -o root -g root -m 0644 /home/deploy/app.jar /opt/deedleague/app.jar, /usr/bin/install -o root -g root -m 0644 /opt/deedleague/app.previous.jar /opt/deedleague/app.jar, /usr/bin/systemctl restart deedleague
           EOF
           chmod 0440 /etc/sudoers.d/deedleague-deploy
           visudo -c -f /etc/sudoers.d/deedleague-deploy
