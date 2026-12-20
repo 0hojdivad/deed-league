@@ -22,12 +22,16 @@ const $ = (id) => document.getElementById(id);
 /** The signed-in person from the last /api/me answer, or null. */
 let me = null;
 
-/** Shows one container (a state or a view) and hides the others. */
-// @spec WEB-STATE-008, WEB-ROUTE-002
+/**
+ * Shows one container (a state or a view) and hides the others. Signed out at "/" is the landing
+ * view, with the full-screen hero; everything else has the compact header.
+ */
+// @spec WEB-STATE-008, WEB-ROUTE-002, WEB-LAND-004, WEB-LAND-005
 function show(container) {
   for (const c of CONTAINERS) {
     $(c).hidden = c !== container;
   }
+  document.body.classList.toggle('landing', container === 'signed-out' && currentView() === 'home');
 }
 
 /** Puts a message in the live region, which screen readers announce. */

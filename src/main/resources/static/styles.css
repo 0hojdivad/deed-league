@@ -756,3 +756,51 @@ button:focus-visible {
   font-size: 0.8rem;
   font-weight: 700;
 }
+
+/* The landing view (signed out, at /): a full-screen hero, the sign-in card at the bottom. */
+/* @spec WEB-LAND-001, WEB-LAND-002, WEB-LAND-003, WEB-LAND-006, WEB-LAND-007, WEB-BRAND-007, WEB-STYLE-013 */
+body.landing main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+
+body.landing header {
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+body.landing #logo {
+  height: 96px;
+}
+
+body.landing h1 {
+  flex: 0 0 auto;
+  width: 100%;
+  font-size: clamp(4.5rem, 22vw, 7rem);
+  line-height: 0.95;
+}
+
+body.landing #tagline {
+  flex-basis: auto;
+  font-size: 1.15rem;
+}
+
+/* The message area just above the sign-in card, so it is on screen. */
+body.landing header {
+  order: 1;
+}
+
+body.landing [aria-live] {
+  order: 2;
+}
+
+body.landing #signed-out {
+  order: 3;
+}

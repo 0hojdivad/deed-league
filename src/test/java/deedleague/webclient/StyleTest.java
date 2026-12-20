@@ -294,12 +294,14 @@ class StyleTest extends UiTest {
 
     // @spec WEB-STYLE-013
     @Test
-    void logoSitsInA48PixelBox() {
+    void logoSitsInA48PixelBoxOr96OnTheLandingView() {
         page.setViewportSize(375, 800);
         page.navigate(url("/"));
         assertThat(page.locator("#logo")).isVisible();
+        assertEquals(96, page.locator("#logo").boundingBox().height, 0.5, "landing view");
+        signInInPage(newPerson("Logo Box"));
         BoundingBox logo = page.locator("#logo").boundingBox();
-        assertEquals(48, logo.height, 0.5);
+        assertEquals(48, logo.height, 0.5, "compact header");
         assertTrue(logo.width <= page.locator("main").boundingBox().width + 0.5);
         assertEquals("contain", style(page.locator("#logo"), "object-fit"));
     }

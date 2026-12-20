@@ -126,7 +126,7 @@ class CustomBrandingTest extends UiTest {
         assertThat(page.locator("#logo")).isVisible();
         BoundingBox logo = page.locator("#logo").boundingBox();
         BoundingBox column = page.locator("main").boundingBox();
-        assertEquals(48, logo.height, 0.5, "logo box height");
+        assertEquals(96, logo.height, 0.5, "logo box height on the landing view");
         assertTrue(logo.width <= column.width + 0.5, "logo box " + logo.width + "px is wider than the column " + column.width + "px");
         assertEquals("contain", page.locator("#logo").evaluate("e => getComputedStyle(e).objectFit"));
     }
