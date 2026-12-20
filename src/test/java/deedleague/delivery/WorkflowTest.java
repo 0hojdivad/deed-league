@@ -111,6 +111,18 @@ class WorkflowTest {
         assertTrue(steps("build").stream().anyMatch(s -> all(s.get("run")).contains("./gradlew build")), "no ./gradlew build");
     }
 
+    /** The file modes git stores, so Linux can run them: Windows checkouts do not show them. */
+    // @spec DLV-BUILD-002, DLV-DEPLOY-004
+    @Test
+    void gradlewAndTheDeployScriptAreStoredAsExecutable() throws Exception {
+        for (String file : List.of("gradlew", "delivery/deploy-app.sh")) {
+            Process git = new ProcessBuilder("git", "ls-files", "-s", "--", file).redirectErrorStream(true).start();
+            String out = new String(git.getInputStream().readAllBytes()).strip();
+            assertEquals(0, git.waitFor(), out);
+            assertTrue(out.startsWith("100755 "), file + " is not stored as executable: " + out);
+        }
+    }
+
     // @spec DLV-BUILD-003
     @Test
     void testReportsKeptForAWeekOnFailure() {
