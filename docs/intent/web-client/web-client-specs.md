@@ -29,6 +29,13 @@ current state. "Controls" are **Sign in with Facebook**, **Sign out** and **Try 
 - [x] **WEB-NAV-001**: The page shall make the app name in the header a link to `/`.
 - [x] **WEB-NAV-002**: While the person is signed in, the home view shall show a **Deeds** link to `/deeds`, a **Friends** link to `/friends` and a **Groups** link to `/groups`.
 
+## When a view's request fails
+
+- [x] **WEB-FAIL-001**: If any request that the friends, deeds, groups or group view makes to fill itself (when opened, or again after the person acts on it) fails or answers other than `200` (apart from a group view's `404`, which says the group could not be found), then the page shall request `GET /api/me` once for that filling, however many of its requests failed.
+- [x] **WEB-FAIL-004**: If a request fails after the person has moved to another view, then the page shall neither request `GET /api/me` for it nor show a message, leaving the view now shown as it is.
+- [x] **WEB-FAIL-002**: When that `GET /api/me` answers `401`, the page shall show the signed-out state; when it answers anything else but a signed-in person (as in WEB-STATE-005, WEB-STATE-010 and WEB-STATE-011), the unavailable state.
+- [x] **WEB-FAIL-003**: When that `GET /api/me` answers with the signed-in person, the page shall keep the view as it was shown, show the message "That didn't work. Please try again.", and make no further request to fill that view until the person acts on it, moves to a view, or the page loads again.
+
 ## Branding
 
 - [x] **WEB-BRAND-001**: When a branding variable is not set, the application shall use its default: `BRAND_NAME` `DeedLeague`; `BRAND_TAGLINE` `Track your good deeds and see who is the best`; `BRAND_COLOUR_PRIMARY` `#9B5DE5`; `BRAND_COLOUR_SECONDARY` `#FF8C42`; `BRAND_COLOUR_ACCENT` `#3A86FF`; `BRAND_LOGO_URL` `/brand/logo.svg`.

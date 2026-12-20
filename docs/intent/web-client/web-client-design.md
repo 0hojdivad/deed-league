@@ -91,6 +91,26 @@ address without reloading the page, and the browser's Back and Forward buttons m
 The app name in the header links home. While signed in, the home view has **Deeds**, **Friends**
 and **Groups** links, and below them the person's **dashboard** (see the dashboard design).
 
+### When a view's request fails
+
+The friends, deeds, groups and group views each fill themselves from the API, when opened and again
+after the person acts on them. If any of a filling's requests fails, the page asks `GET /api/me` once
+for that filling to find out why:
+
+- **Signed out** (the session has ended): it shows the signed-out state, as on loading the page.
+- **Unavailable**: it shows the unavailable state, with **Try again**.
+- **Still signed in**: the problem is that one request, so the view stays as it is (whatever it
+  already showed, or empty on its first filling) and the message area says "That didn't work.
+  Please try again." It does not fill itself again by itself; acting on it, moving to the view
+  again, or reloading does.
+
+A failure that arrives after the person has moved to another view is ignored, so it never disturbs
+the view now shown.
+
+So a request that keeps failing costs one extra `GET /api/me`, never a loop. The dashboard and its
+achievements section say so in the same way (see their designs). A group's view whose group is not
+found is not a failure: it says the group could not be found (see the groups design).
+
 ## Branding
 
 Six settings, each an environment variable with a default. As everywhere in the app, an empty
@@ -171,6 +191,7 @@ tests. No browser is downloaded by the build.
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
+| A view's request failing while signed in | Keep the view, say it didn't work, and wait for the person | Asking who is signed in and drawing the view again; retrying after a delay | Drawing again repeats for as long as the request fails, sending requests without end; an automatic retry hides the failure and adds load. One check of `GET /api/me` still catches an ended session. |
 | Scope of this version | One branded, styled page: sign in, the outcome, sign out | Adding navigation and pages now | Proving Facebook sign-in on the deployed app comes first; navigation and pages build on a working sign-in and an established style. |
 | Where sign-in state comes from | `GET /api/me` on every load | Remembering the state in browser storage | The session can end on the server (expiry, sign-out elsewhere, a deleted user); asking each time is always right. |
 | Inserting the display name | As text (`textContent`) | Building HTML strings | Facebook names are user-controlled; inserting them as HTML would allow script injection. |
@@ -200,10 +221,6 @@ tests. No browser is downloaded by the build.
    to be set as its own change.
 3. **Touch icon.** iOS uses a PNG `apple-touch-icon` for home-screen icons rather than the SVG
    icon; a PNG would need generating from the configured logo.
-4. **Views whose requests keep failing.** When the friends, deeds, groups or group view gets a
-   failing answer while the person is still signed in, it asks who is signed in and draws the same
-   view again, which repeats for as long as the request fails. Such a view should instead keep what
-   it shows and say that something went wrong, as the dashboard does.
 
 ## References
 
