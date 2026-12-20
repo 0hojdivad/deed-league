@@ -305,6 +305,31 @@ function setUpSharing(container, getLink) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// When a view's request fails
+
+/**
+ * A view's filling failed. Unless the person has meanwhile moved to another view (then nothing
+ * happens), ask GET /api/me once: signed out or unavailable show that state; still signed in keeps
+ * the view as it is and says so, without filling it again by itself.
+ */
+// @spec WEB-FAIL-001, WEB-FAIL-002, WEB-FAIL-003, WEB-FAIL-004
+async function viewFailed(path) {
+  if (location.pathname !== path) {
+    return;
+  }
+  const answer = await askMe();
+  if (location.pathname !== path) {
+    return;
+  }
+  if (answer.state === 'signed-in') {
+    me = answer.me;
+    say(SOMETHING_FAILED);
+  } else {
+    render(answer);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // The friends view
 
 let personalLink = null;
@@ -358,13 +383,17 @@ async function act(method, path, body) {
 }
 
 /** Fills the friends view from the API. */
-// @spec FRND-UI-001, FRND-UI-003, FRND-UI-004
+// @spec FRND-UI-001, FRND-UI-003, FRND-UI-004, WEB-FAIL-001, WEB-FAIL-004
 async function showFriends() {
+  const path = location.pathname;
   const [friendsR, requestsR, suggestionsR, linkR, balancesR] = await Promise.all([
     api('GET', '/api/friends'), api('GET', '/api/friend-requests'),
     api('GET', '/api/suggestions'), api('GET', '/api/invite-link'), api('GET', '/api/balances')]);
+  if (location.pathname !== path) {
+    return;
+  }
   if ([friendsR, requestsR, suggestionsR, linkR, balancesR].some((r) => r === null || r.status !== 200)) {
-    render(await askMe());
+    await viewFailed(path);
     return;
   }
   const friends = await json(friendsR);
@@ -555,12 +584,16 @@ function openPointsEditor(li, d) {
 }
 
 /** Fills the deeds view: the form's friends, and the three lists. */
-// @spec DEED-UI-001, DEED-UI-003, DEED-UI-004, DEED-UI-005
+// @spec DEED-UI-001, DEED-UI-003, DEED-UI-004, DEED-UI-005, WEB-FAIL-001, WEB-FAIL-004
 async function showDeeds() {
+  const path = location.pathname;
   const [friendsR, deedsR, spouseR] = await Promise.all([api('GET', '/api/friends'), api('GET', '/api/deeds'),
     api('GET', '/api/spouse')]);
+  if (location.pathname !== path) {
+    return;
+  }
   if ([friendsR, deedsR, spouseR].some((r) => r === null || r.status !== 200)) {
-    render(await askMe());
+    await viewFailed(path);
     return;
   }
   const friends = await json(friendsR);
@@ -676,11 +709,15 @@ async function groupsAct(method, path, body) {
 }
 
 /** Fills the groups view: groups, invitations, proposals, and the forms. */
-// @spec GRP-UI-001, GRP-UI-002, GRP-UI-008
+// @spec GRP-UI-001, GRP-UI-002, GRP-UI-008, WEB-FAIL-001, WEB-FAIL-004
 async function showGroups() {
+  const path = location.pathname;
   const [groupsR, friendsR] = await Promise.all([api('GET', '/api/groups'), api('GET', '/api/friends')]);
+  if (location.pathname !== path) {
+    return;
+  }
   if ([groupsR, friendsR].some((r) => r === null || r.status !== 200)) {
-    render(await askMe());
+    await viewFailed(path);
     return;
   }
   const all = await json(groupsR);
@@ -795,14 +832,18 @@ async function showGroup() {
     showGroupNotFound();
     return;
   }
+  const path = location.pathname;
   const response = await api('GET', `/api/groups/${id}`);
+  if (location.pathname !== path) {
+    return;
+  }
   if (response !== null && response.status === 404) {
     currentGroup = null;
     showGroupNotFound();
     return;
   }
   if (response === null || response.status !== 200) {
-    render(await askMe());
+    await viewFailed(path);
     return;
   }
   const g = await json(response);
@@ -815,22 +856,24 @@ async function showGroup() {
   $('spouse-view').hidden = !spouse;
   $('owner-rename').hidden = !g.iAmOwner;
   $('group-link-box').hidden = !g.iAmOwner;
-  if (spouse) {
-    await showSpouseGroup(g);
-  } else {
-    await showFriendsGroup(g);
+  const filled = spouse ? await showSpouseGroup(g) : await showFriendsGroup(g);
+  if (!filled) {
+    await viewFailed(path);
   }
 }
 
-/** A spouse group: the two partners, the balance between them, and the spouse guide. */
-// @spec GRP-UI-006
+/** A spouse group: the two partners, the balance between them, and the spouse guide; false if a request failed. */
+// @spec GRP-UI-006, WEB-FAIL-001
 async function showSpouseGroup(g) {
   const partner = g.members.find((m) => m.id !== me.id);
   $('group-name').textContent = 'Spouse group';
   $('range-picker').replaceChildren();
   $('partners').textContent = `${me.displayName} & ${partner ? partner.displayName : ''}`;
   const balancesR = await api('GET', '/api/balances');
-  const balances = balancesR !== null && balancesR.status === 200 ? await json(balancesR) : [];
+  if (balancesR === null || balancesR.status !== 200) {
+    return false;
+  }
+  const balances = await json(balancesR);
   const balance = partner ? balances.find((b) => b.friend.id === partner.id) : null;
   $('spouse-balance').textContent = partner ? balanceText(partner, balance) : '';
   const old = $('spouse-view').querySelector('.points-guide');
@@ -840,10 +883,14 @@ async function showSpouseGroup(g) {
   } else {
     $('spouse-view').append(guide);
   }
+  return true;
 }
 
-/** A friends group: range picker, leaderboard, members, inviting, suggestions, and the owner's controls. */
-// @spec GRP-UI-003, GRP-UI-005
+/**
+ * A friends group: range picker, leaderboard, members, inviting, suggestions, and the owner's
+ * controls; false, leaving the rest as it was, if any of its requests failed.
+ */
+// @spec GRP-UI-003, GRP-UI-005, WEB-FAIL-001, WEB-FAIL-003
 async function showFriendsGroup(g) {
   $('group-name').textContent = g.name;
   $('range-picker').replaceChildren(...RANGES.map(([key, label]) => {
@@ -856,7 +903,12 @@ async function showFriendsGroup(g) {
       for (const other of $('range-picker').querySelectorAll('.range')) {
         other.setAttribute('aria-pressed', String(other.getAttribute('data-range') === key));
       }
-      showLeaderboard(g.id);
+      const path = location.pathname;
+      showLeaderboard(g.id).then((ok) => {
+        if (!ok) {
+          viewFailed(path);
+        }
+      });
     };
     return b;
   }));
@@ -865,9 +917,13 @@ async function showFriendsGroup(g) {
     requests.push(api('GET', `/api/groups/${g.id}/invite-link`));
   }
   const [friendsR, suggestionsR, linkR] = await Promise.all(requests);
-  await showLeaderboard(g.id);
-  const friends = friendsR !== null && friendsR.status === 200 ? await json(friendsR) : [];
-  const suggestions = suggestionsR !== null && suggestionsR.status === 200 ? await json(suggestionsR) : [];
+  const boardShown = await showLeaderboard(g.id);
+  const ok = (r) => r !== null && r.status === 200;
+  if (!boardShown || !ok(friendsR) || !ok(suggestionsR) || (g.iAmOwner && !ok(linkR))) {
+    return false;
+  }
+  const friends = await json(friendsR);
+  const suggestions = await json(suggestionsR);
 
   const memberIds = new Set(g.members.map((m) => m.id));
   $('members').replaceChildren(...g.members.map((m) => personItem(m, 'data-user-id', m.id,
@@ -892,17 +948,17 @@ async function showFriendsGroup(g) {
 
   groupLink = linkR && linkR.status === 200 ? { ...(await json(linkR)), title: g.name, message: '' } : null;
   $('group-link').textContent = groupLink ? groupLink.url : '';
+  return true;
 }
 
-/** The leaderboard for the range chosen; all time asks with no {@code from}. */
+/** The leaderboard for the range chosen, all time asking with no {@code from}; false if its request failed. */
 // @spec GRP-UI-003, GRP-UI-004
 async function showLeaderboard(groupId) {
   const days = RANGES.find(([key]) => key === groupRange)[2];
   const query = days === null ? '' : `?from=${daysBefore(days)}`;
   const response = await api('GET', `/api/groups/${groupId}/leaderboard${query}`);
   if (response === null || response.status !== 200) {
-    say(SOMETHING_FAILED);
-    return;
+    return false;
   }
   const rows = await json(response);
   $('leaderboard').replaceChildren(...rows.map((row) => {
@@ -923,6 +979,7 @@ async function showLeaderboard(groupId) {
       element('span', 'deeds', `${row.deeds} deed${row.deeds === 1 ? '' : 's'}`));
     return li;
   }));
+  return true;
 }
 
 /** Runs a call on the group shown, then redraws it; failures say so. */
